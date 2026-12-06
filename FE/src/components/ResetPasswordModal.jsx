@@ -44,6 +44,8 @@ function ResetPasswordModal({ isOpen, onClose, userId, username }) {
               type="password" 
               value={newPassword} 
               onChange={(e) => setNewPassword(e.target.value)} 
+              minLength={8}
+              maxLength={72}
               required 
               style={{ width: '100%', padding: '0.5rem' }}
             />

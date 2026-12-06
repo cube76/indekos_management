@@ -1,6 +1,8 @@
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
-require('dotenv').config();
+const crypto = require('crypto');
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const dbConfig = {
   host: process.env.DB_HOST,
@@ -19,6 +21,7 @@ const pool = mysql.createPool(dbConfig);
 
 const db = {
   query: pool.query.bind(pool),
+  getConnection: pool.getConnection.bind(pool),
   end: pool.end.bind(pool)
 };
 
@@ -46,10 +49,21 @@ async function initDB() {
         id INT AUTO_INCREMENT PRIMARY KEY,
         username VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL UNIQUE,
         password VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
-        role VARCHAR(50) NOT NULL DEFAULT 'user'
+        role VARCHAR(50) NOT NULL DEFAULT 'user',
+        token_version INT NOT NULL DEFAULT 0
       )
     `);
     console.log('Users table checked/created.');
+
+    // Migration: Add token_version column for JWT revocation
+    try {
+      await db.query('SELECT token_version FROM users LIMIT 1');
+    } catch (err) {
+      if (err.code === 'ER_BAD_FIELD_ERROR') {
+        console.log('Migrating: Adding token_version column to users table...');
+        await db.query('ALTER TABLE users ADD COLUMN token_version INT NOT NULL DEFAULT 0');
+      }
+    }
 
     // Create Rooms Table
     await db.query(`
@@ -171,12 +185,50 @@ async function initDB() {
         id INT AUTO_INCREMENT PRIMARY KEY,
         user_id INT,
         endpoint TEXT NOT NULL,
+        endpoint_hash CHAR(64),
         keys_p256dh TEXT NOT NULL,
         keys_auth TEXT NOT NULL,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       )
     `);
     console.log('Push Subscriptions table checked/created.');
+
+    // Migration: Add endpoint_hash + UNIQUE constraint to push_subscriptions
+    try {
+      await db.query('SELECT endpoint_hash FROM push_subscriptions LIMIT 1');
+    } catch (err) {
+      if (err.code === 'ER_BAD_FIELD_ERROR') {
+        console.log('Migrating: Adding endpoint_hash column to push_subscriptions table...');
+        await db.query('ALTER TABLE push_subscriptions ADD COLUMN endpoint_hash CHAR(64) AFTER endpoint');
+      }
+    }
+
+    try {
+      const [missingHashes] = await db.query(
+        'SELECT id, endpoint FROM push_subscriptions WHERE endpoint_hash IS NULL OR endpoint_hash = ""'
+      );
+      for (const row of missingHashes) {
+        const hash = crypto.createHash('sha256').update(row.endpoint).digest('hex');
+        await db.query('UPDATE push_subscriptions SET endpoint_hash = ? WHERE id = ?', [hash, row.id]);
+      }
+
+      // Deduplicate any existing duplicate endpoint_hash rows (keep newest id)
+      await db.query(`
+        DELETE ps1 FROM push_subscriptions ps1
+        INNER JOIN push_subscriptions ps2
+          ON ps1.endpoint_hash = ps2.endpoint_hash AND ps1.id < ps2.id
+      `);
+
+      const [subIndexes] = await db.query(
+        "SHOW INDEX FROM push_subscriptions WHERE Key_name = 'unique_endpoint_hash'"
+      );
+      if (subIndexes.length === 0) {
+        await db.query('ALTER TABLE push_subscriptions ADD UNIQUE KEY unique_endpoint_hash (endpoint_hash)');
+        console.log('Added unique_endpoint_hash index on push_subscriptions.');
+      }
+    } catch (err) {
+      console.error('Failed to migrate push_subscriptions endpoint_hash:', err);
+    }
 
     // Migration: Check if tenant_name exists (for existing tables)
     try {
@@ -300,6 +352,9 @@ async function initDB() {
     if (rows.length === 0) {
       const username = process.env.SUPER_ADMIN_USERNAME;
       const password = process.env.SUPER_ADMIN_PASSWORD;
+      if (!username || !password) {
+        throw new Error('SUPER_ADMIN_USERNAME and SUPER_ADMIN_PASSWORD must be set to initialize the first superadmin.');
+      }
       const hashedPassword = await bcrypt.hash(password, 10);
       
       await db.query('INSERT INTO users (username, password, role) VALUES (?, ?, ?)', 

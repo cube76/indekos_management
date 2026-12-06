@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
 
 function Login() {
   const [username, setUsername] = useState('');
@@ -9,23 +10,25 @@ function Login() {
   const [error, setError] = useState('');
   const navigate = useNavigate();
   const { t } = useLanguage();
+  const { setUser } = useAuth();
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
     try {
       const response = await api.post('/auth/login', { username, password });
-      const { token, user } = response.data;
-      
-      localStorage.setItem('token', token);
-      localStorage.setItem('role', user?.role || 'user'); // Default to user if not provided
-      navigate('/dashboard'); 
+      const { user } = response.data;
+
+      setUser(user);
+      navigate('/dashboard');
     } catch (err) {
       console.error(err);
       if (err.response && err.response.status === 401) {
-          setError('Wrong credentials');
+        setError('Wrong credentials');
+      } else if (err.response && err.response.status === 429) {
+        setError('Too many login attempts. Please wait and try again.');
       } else {
-          setError('Login failed. Please try again.');
+        setError('Login failed. Please try again.');
       }
     }
   };

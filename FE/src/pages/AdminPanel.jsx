@@ -52,14 +52,18 @@ function AdminPanel() {
   const subscribeToPush = async () => {
     if ('serviceWorker' in navigator && 'PushManager' in window) {
       try {
-        const register = await navigator.serviceWorker.register('/sw.js');
+        const register = await navigator.serviceWorker.ready;
         
         // Check for permission
         const permission = await Notification.requestPermission();
         if (permission !== 'granted') return;
 
+        const existingSub = await register.pushManager.getSubscription();
+        if (existingSub) return;
+
         // Get VAPID Key
         const { data: { publicKey } } = await api.get('/notifications/vapid-key');
+        if (!publicKey) return;
         
         const subscription = await register.pushManager.subscribe({
           userVisibleOnly: true,
@@ -415,7 +419,29 @@ function AdminPanel() {
               </div>
               <div className="form-group">
                   <label>{t('logo')}</label>
-                  <input type="file" accept="image/*" onChange={e => setBuildingForm({...buildingForm, logo: e.target.files[0]})} />
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp"
+                    onChange={e => {
+                      const file = e.target.files?.[0];
+                      if (!file) {
+                        setBuildingForm({ ...buildingForm, logo: null });
+                        return;
+                      }
+                      const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+                      if (!allowedTypes.includes(file.type)) {
+                        alert('Only JPEG, PNG, GIF, or WebP images are allowed.');
+                        e.target.value = '';
+                        return;
+                      }
+                      if (file.size > 5 * 1024 * 1024) {
+                        alert('Logo file must be 5MB or smaller.');
+                        e.target.value = '';
+                        return;
+                      }
+                      setBuildingForm({ ...buildingForm, logo: file });
+                    }}
+                  />
                   <small style={{ color: 'var(--text-secondary)' }}>{t('uploadLogoNote')}</small>
               </div>
               <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>{buildingForm.id ? t('save') : t('createBuilding')}</button>
@@ -431,7 +457,7 @@ function AdminPanel() {
                   </div>
                   <div className="form-group">
                       <label>{t('password')}</label>
-                      <input type="password" value={userForm.password} onChange={e => setUserForm({...userForm, password: e.target.value})} required />
+                      <input type="password" value={userForm.password} onChange={e => setUserForm({...userForm, password: e.target.value})} minLength={8} maxLength={72} required />
                   </div>
                   <div className="form-group">
                       <label>{t('role')}</label>

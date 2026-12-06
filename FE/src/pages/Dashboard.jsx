@@ -39,8 +39,6 @@ function Dashboard() {
     }
   };
 
-  const role = localStorage.getItem('role');
-
   if (loading) return <div className="container">Loading...</div>;
 
   return (

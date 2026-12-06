@@ -38,26 +38,26 @@ async function seed() {
         // 'period_start' is 'period_end' - 1 month (approx).
         
         const data = [
-            { room: '1', tenant: 'Hasan', payDate: '2026-01-16', expDate: '2026-02-10', price: 1400000 },
-            { room: '2', tenant: 'Prayogo', payDate: '2026-01-30', expDate: '2026-02-25', price: 1500000 },
-            { room: '3', tenant: 'Wan Daniel', payDate: '2026-01-06', expDate: '2026-02-05', price: 1500000 }, // Assumed Feb expiry based on Status FEB PAID
-            { room: '4', tenant: 'Revanza Mozita', payDate: '2026-01-24', expDate: '2026-02-18', price: 1500000 },
-            { room: '5', tenant: 'Zaki Zedia', payDate: '2026-01-21', expDate: '2026-02-18', price: 1500000 },
-            { room: '6', tenant: 'M Rachmadino', payDate: '2026-01-16', expDate: '2026-02-14', price: 1500000 },
-            { room: '7', tenant: 'Rahmat Fadli', payDate: '2026-01-28', expDate: '2026-02-28', price: 1500000 },
-            { room: '8', tenant: 'Dwita Ayu', payDate: '2026-01-28', expDate: '2026-02-24', price: 1400000 },
-            { room: '9', tenant: 'Herza', payDate: '2026-01-05', expDate: '2026-02-04', price: 1400000 },
-            { room: '10', tenant: 'Tomi Tribuana', payDate: '2026-01-26', expDate: '2026-02-23', price: 1500000 },
-            { room: '11', tenant: 'Destian Tony', payDate: '2026-01-26', expDate: '2026-02-23', price: 1500000 },
-            { room: '12', tenant: 'Aprilian', payDate: '2026-01-01', expDate: '2026-01-31', price: 1500000 }, // Status JAN PAID
-            { room: '13', tenant: 'Puji Kristianto', payDate: '2026-01-10', expDate: '2026-02-09', price: 1500000 },
-            { room: '14', tenant: 'Nafis Sulthan', payDate: '2026-01-28', expDate: '2026-02-24', price: 1500000 },
-            { room: '15', tenant: 'Selly', payDate: '2026-01-30', expDate: '2026-02-25', price: 1500000 },
-            { room: '16', tenant: 'Ilma', payDate: '2026-01-01', expDate: '2026-01-31', price: 1500000 }, // Status JAN PAID
-            { room: '17', tenant: 'Reihan', payDate: '2026-01-08', expDate: '2026-02-08', price: 1500000 },
-            { room: '18', tenant: 'Junian', payDate: '2025-12-07', expDate: '2026-01-04', price: 1500000 }, // Status FEB PAID but dates are old? Using raw dates provided.
-            { room: '19', tenant: 'Ghalizan', payDate: '2026-01-14', expDate: '2026-02-13', price: 1500000 }, // Status JAN PAID (typo in status? dates cover Feb)
-            { room: '20', tenant: 'Faiz', payDate: '2026-01-01', expDate: '2026-01-31', price: 1500000 } // Status JAN PAID 
+            { room: '1', tenant: 'Sample Tenant UB-1', payDate: '2026-01-16', expDate: '2026-02-10', price: 1400000 },
+            { room: '2', tenant: 'Sample Tenant UB-2', payDate: '2026-01-30', expDate: '2026-02-25', price: 1500000 },
+            { room: '3', tenant: 'Sample Tenant UB-3', payDate: '2026-01-06', expDate: '2026-02-05', price: 1500000 },
+            { room: '4', tenant: 'Sample Tenant UB-4', payDate: '2026-01-24', expDate: '2026-02-18', price: 1500000 },
+            { room: '5', tenant: 'Sample Tenant UB-5', payDate: '2026-01-21', expDate: '2026-02-18', price: 1500000 },
+            { room: '6', tenant: 'Sample Tenant UB-6', payDate: '2026-01-16', expDate: '2026-02-14', price: 1500000 },
+            { room: '7', tenant: 'Sample Tenant UB-7', payDate: '2026-01-28', expDate: '2026-02-28', price: 1500000 },
+            { room: '8', tenant: 'Sample Tenant UB-8', payDate: '2026-01-28', expDate: '2026-02-24', price: 1400000 },
+            { room: '9', tenant: 'Sample Tenant UB-9', payDate: '2026-01-05', expDate: '2026-02-04', price: 1400000 },
+            { room: '10', tenant: 'Sample Tenant UB-10', payDate: '2026-01-26', expDate: '2026-02-23', price: 1500000 },
+            { room: '11', tenant: 'Sample Tenant UB-11', payDate: '2026-01-26', expDate: '2026-02-23', price: 1500000 },
+            { room: '12', tenant: 'Sample Tenant UB-12', payDate: '2026-01-01', expDate: '2026-01-31', price: 1500000 },
+            { room: '13', tenant: 'Sample Tenant UB-13', payDate: '2026-01-10', expDate: '2026-02-09', price: 1500000 },
+            { room: '14', tenant: 'Sample Tenant UB-14', payDate: '2026-01-28', expDate: '2026-02-24', price: 1500000 },
+            { room: '15', tenant: 'Sample Tenant UB-15', payDate: '2026-01-30', expDate: '2026-02-25', price: 1500000 },
+            { room: '16', tenant: 'Sample Tenant UB-16', payDate: '2026-01-01', expDate: '2026-01-31', price: 1500000 },
+            { room: '17', tenant: 'Sample Tenant UB-17', payDate: '2026-01-08', expDate: '2026-02-08', price: 1500000 },
+            { room: '18', tenant: 'Sample Tenant UB-18', payDate: '2025-12-07', expDate: '2026-01-04', price: 1500000 },
+            { room: '19', tenant: 'Sample Tenant UB-19', payDate: '2026-01-14', expDate: '2026-02-13', price: 1500000 },
+            { room: '20', tenant: 'Sample Tenant UB-20', payDate: '2026-01-01', expDate: '2026-01-31', price: 1500000 }
         ];
 
         // 2. Loop through rooms

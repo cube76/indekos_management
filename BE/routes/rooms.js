@@ -1,272 +1,384 @@
 const express = require('express');
 const { db } = require('../database');
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateToken, requireRole } = require('../middleware/auth');
+const asyncHandler = require('../middleware/asyncHandler');
 const { calculateNextDueDate, addMonths } = require('../utils/date');
 
 const router = express.Router();
 
-// Get all rooms (sorted by building name, then room number)
-router.get('/', authenticateToken, async (req, res) => {
-  try {
-    // Get rooms with their latest payment date and building info
-    const query = `
-      SELECT r.*, b.name as building_name, b.logo_url as building_logo, MAX(p.period_end) as latest_payment_end
-      FROM rooms r
-      LEFT JOIN buildings b ON r.building_id = b.id
-      LEFT JOIN payments p ON r.id = p.room_id
-      GROUP BY r.id
-      ORDER BY b.name ASC, r.room_number ASC
-    `;
-    const [rooms] = await db.query(query);
+const ALLOWED_STATUSES = new Set(['empty', 'filled']);
 
-    // Calculate overdue status
-    const now = new Date();
-    const roomsWithStatus = rooms.map(room => {
-      let isOverdue = false;
-      let nextDueDate = null;
+function parsePositiveInt(value) {
+  const num = Number(value);
+  return Number.isInteger(num) && num > 0 ? num : null;
+}
 
-      if (room.status === 'filled' && room.occupied_at) {
-        if (!room.latest_payment_end) {
-            nextDueDate = new Date(room.occupied_at);
-        } else {
-            nextDueDate = calculateNextDueDate(new Date(room.occupied_at), new Date(room.latest_payment_end));
-        }
-        isOverdue = now > nextDueDate;
-      }
+function parseNonNegativeInt(value) {
+  const num = Number(value);
+  return Number.isInteger(num) && num >= 0 ? num : null;
+}
 
-      return {
-        ...room,
-        nextDueDate,
-        isOverdue
-      };
-    });
-
-    res.json(roomsWithStatus);
-  } catch (error) {
-    console.error(error);
-    res.status(500).send('Internal Server Error');
+function parseValidDate(value) {
+  if (!value || (typeof value !== 'string' && !(value instanceof Date))) {
+    return null;
   }
-});
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
 
-// Get room detail info
-router.get('/:id', authenticateToken, async (req, res) => {
-  try {
-    const query = `
-      SELECT r.*, b.name as building_name, b.address as building_address, b.logo_url as building_logo 
-      FROM rooms r 
-      LEFT JOIN buildings b ON r.building_id = b.id 
-      WHERE r.id = ?
-    `;
-    const [rooms] = await db.query(query, [req.params.id]);
-    if (rooms.length === 0) return res.status(404).send('Room not found');
-    
-    // Calculate status (Same logic as list)
-    const room = rooms[0];
-    const [lastPayment] = await db.query(
-      'SELECT period_end FROM payments WHERE room_id = ? ORDER BY period_end DESC LIMIT 1',
-      [req.params.id]
-    );
+// Get all rooms (sorted by building name, then room number)
+router.get('/', authenticateToken, asyncHandler(async (req, res) => {
+  const query = `
+    SELECT r.*, b.name as building_name, b.logo_url as building_logo, MAX(p.period_end) as latest_payment_end
+    FROM rooms r
+    LEFT JOIN buildings b ON r.building_id = b.id
+    LEFT JOIN payments p ON r.id = p.room_id
+    GROUP BY r.id
+    ORDER BY b.name ASC, r.room_number ASC
+  `;
+  const [rooms] = await db.query(query);
 
+  const now = new Date();
+  const roomsWithStatus = rooms.map((room) => {
     let isOverdue = false;
     let nextDueDate = null;
-    let latest_payment_end = lastPayment.length > 0 ? lastPayment[0].period_end : null;
 
     if (room.status === 'filled' && room.occupied_at) {
-        const lastPaid = latest_payment_end ? new Date(latest_payment_end) : null;
-        
-        if (!lastPaid) {
-            nextDueDate = new Date(room.occupied_at);
-        } else {
-            nextDueDate = calculateNextDueDate(new Date(room.occupied_at), lastPaid);
-        }
-        
-        isOverdue = new Date() > nextDueDate;
+      if (!room.latest_payment_end) {
+        nextDueDate = new Date(room.occupied_at);
+      } else {
+        nextDueDate = calculateNextDueDate(new Date(room.occupied_at), new Date(room.latest_payment_end));
+      }
+      isOverdue = now > nextDueDate;
     }
 
-    res.json({
-        ...room,
-        nextDueDate,
-        isOverdue
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).send('Internal Server Error');
-  }
-});
+    return {
+      ...room,
+      nextDueDate,
+      isOverdue
+    };
+  });
 
-// Create/Update Room (Optional helper for testing/seeding, or for Admin)
-// The user requirement didn't explicitly ask for an API to add rooms, but "have login... create new login user... access list of room". 
-// Usually you need a way to populate rooms. I'll add a simple create route for Super Admin.
-const { requireRole } = require('../middleware/auth');
+  return res.json(roomsWithStatus);
+}));
+
+// Get room detail info
+router.get('/:id', authenticateToken, asyncHandler(async (req, res) => {
+  const roomId = parsePositiveInt(req.params.id);
+  if (!roomId) {
+    return res.status(400).send('Invalid room ID');
+  }
+
+  const query = `
+    SELECT r.*, b.name as building_name, b.address as building_address, b.logo_url as building_logo 
+    FROM rooms r 
+    LEFT JOIN buildings b ON r.building_id = b.id 
+    WHERE r.id = ?
+  `;
+  const [rooms] = await db.query(query, [roomId]);
+  if (rooms.length === 0) {
+    return res.status(404).send('Room not found');
+  }
+
+  const room = rooms[0];
+  const [lastPayment] = await db.query(
+    'SELECT period_end FROM payments WHERE room_id = ? ORDER BY period_end DESC LIMIT 1',
+    [roomId]
+  );
+
+  let isOverdue = false;
+  let nextDueDate = null;
+  const latestPaymentEnd = lastPayment.length > 0 ? lastPayment[0].period_end : null;
+
+  if (room.status === 'filled' && room.occupied_at) {
+    const lastPaid = latestPaymentEnd ? new Date(latestPaymentEnd) : null;
+
+    if (!lastPaid) {
+      nextDueDate = new Date(room.occupied_at);
+    } else {
+      nextDueDate = calculateNextDueDate(new Date(room.occupied_at), lastPaid);
+    }
+
+    isOverdue = new Date() > nextDueDate;
+  }
+
+  return res.json({
+    ...room,
+    nextDueDate,
+    isOverdue
+  });
+}));
 
 // Move Out (Clear Tenant)
-router.post('/:id/moveout', authenticateToken, async (req, res) => {
-  try {
-    // Check if room exists
-    const [rooms] = await db.query('SELECT * FROM rooms WHERE id = ?', [req.params.id]);
-    if (rooms.length === 0) return res.status(404).send('Room not found');
-
-    // Update room status
-    await db.query(`
-      UPDATE rooms 
-      SET status = 'empty', 
-          tenant_name = NULL, 
-          tenant_id_number = NULL, 
-          tenant_phone = NULL, 
-          occupied_at = NULL 
-      WHERE id = ?
-    `, [req.params.id]);
-
-    res.send('Tenant moved out successfully');
-  } catch (error) {
-    console.error(error);
-    res.status(500).send('Internal Server Error');
+router.post('/:id/moveout', authenticateToken, asyncHandler(async (req, res) => {
+  const roomId = parsePositiveInt(req.params.id);
+  if (!roomId) {
+    return res.status(400).send('Invalid room ID');
   }
-});
+
+  const [rooms] = await db.query('SELECT id FROM rooms WHERE id = ?', [roomId]);
+  if (rooms.length === 0) {
+    return res.status(404).send('Room not found');
+  }
+
+  await db.query(
+    `UPDATE rooms 
+     SET status = 'empty', 
+         tenant_name = NULL, 
+         tenant_id_number = NULL, 
+         tenant_phone = NULL, 
+         occupied_at = NULL 
+     WHERE id = ?`,
+    [roomId]
+  );
+
+  return res.send('Tenant moved out successfully');
+}));
 
 // Assign Tenant (Add Tenant to Empty Room)
-router.post('/:id/tenant', authenticateToken, async (req, res) => {
-  const { tenant_name, tenant_id_number, tenant_phone, occupied_at } = req.body;
-  
-  if (!tenant_name || !tenant_name.trim() || 
-      !tenant_id_number || !tenant_id_number.trim() || 
-      !tenant_phone || !tenant_phone.trim() || 
-      !occupied_at) {
+router.post('/:id/tenant', authenticateToken, asyncHandler(async (req, res) => {
+  const roomId = parsePositiveInt(req.params.id);
+  if (!roomId) {
+    return res.status(400).send('Invalid room ID');
+  }
+
+  const { tenant_name, tenant_id_number, tenant_phone, occupied_at } = req.body || {};
+
+  if (
+    typeof tenant_name !== 'string' || !tenant_name.trim() ||
+    typeof tenant_id_number !== 'string' || !tenant_id_number.trim() ||
+    typeof tenant_phone !== 'string' || !tenant_phone.trim() ||
+    !occupied_at
+  ) {
     return res.status(400).send('All tenant details are required and cannot be empty');
   }
 
+  const trimmedName = tenant_name.trim();
+  const trimmedIdNumber = tenant_id_number.trim();
+  const trimmedPhone = tenant_phone.trim();
+
+  if (trimmedName.length > 255 || trimmedIdNumber.length > 100 || trimmedPhone.length > 50) {
+    return res.status(400).send('Tenant field exceeds maximum allowed length');
+  }
+
+  const formattedDate = parseValidDate(occupied_at);
+  if (!formattedDate) {
+    return res.status(400).send('Invalid occupied_at date');
+  }
+
+  // Enforce move-in date bounds (1st of current month through +2 months ahead)
+  const today = new Date();
+  const minDate = new Date(today.getFullYear(), today.getMonth(), 1, 0, 0, 0, 0);
+  const maxDate = new Date(today.getFullYear(), today.getMonth() + 2, today.getDate(), 23, 59, 59, 999);
+  const moveInDay = new Date(formattedDate.getFullYear(), formattedDate.getMonth(), formattedDate.getDate(), 0, 0, 0, 0);
+
+  if (moveInDay < minDate) {
+    return res.status(400).send('Cannot assign move-in date for a past month');
+  }
+  if (moveInDay > maxDate) {
+    return res.status(400).send('Move-in date cannot be more than 2 months in the future');
+  }
+
+  const conn = await db.getConnection();
   try {
-    // Check if room exists and is empty
-    const [rooms] = await db.query('SELECT * FROM rooms WHERE id = ?', [req.params.id]);
-    if (rooms.length === 0) return res.status(404).send('Room not found');
-    if (rooms[0].status === 'filled') return res.status(400).send('Room is already filled');
+    await conn.beginTransaction();
 
-    const formattedDate = new Date(occupied_at);
+    const [rooms] = await conn.query('SELECT * FROM rooms WHERE id = ? FOR UPDATE', [roomId]);
+    if (rooms.length === 0) {
+      await conn.rollback();
+      return res.status(404).send('Room not found');
+    }
+    if (rooms[0].status === 'filled') {
+      await conn.rollback();
+      return res.status(400).send('Room is already filled');
+    }
 
-    await db.query(`
-      UPDATE rooms 
-      SET status = 'filled', 
-      tenant_name = ?, 
-      tenant_id_number = ?, 
-      tenant_phone = ?, 
-      occupied_at = ? 
-      WHERE id = ?
-      `, [tenant_name, tenant_id_number, tenant_phone, formattedDate, req.params.id]);
+    await conn.query(
+      `UPDATE rooms 
+       SET status = 'filled', 
+           tenant_name = ?, 
+           tenant_id_number = ?, 
+           tenant_phone = ?, 
+           occupied_at = ? 
+       WHERE id = ?`,
+      [trimmedName, trimmedIdNumber, trimmedPhone, formattedDate, roomId]
+    );
 
-      // [NEW] Automatically record first month's payment
-      const periodStart = new Date(occupied_at);
-      const periodEnd = addMonths(periodStart, 1);
-      
-      await db.query(`
-      INSERT INTO payments (room_id, amount, period_start, period_end, payment_date, tenant_name)
-      VALUES (?, ?, ?, ?, NOW(), ?)
-      `, [req.params.id, rooms[0].price, periodStart, periodEnd, tenant_name]);
+    // Automatically record first month's payment
+    const periodStart = new Date(formattedDate);
+    const periodEnd = addMonths(periodStart, 1);
 
-      res.send('Tenant assigned successfully');
-      } catch (error) {
-      console.error(error);
-      res.status(500).send('Internal Server Error');
+    await conn.query(
+      `INSERT INTO payments (room_id, amount, period_start, period_end, payment_date, tenant_name)
+       VALUES (?, ?, ?, ?, NOW(), ?)`,
+      [roomId, rooms[0].price, periodStart, periodEnd, trimmedName]
+    );
+
+    await conn.commit();
+    return res.send('Tenant assigned successfully');
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+}));
+
+// Create a Room (Super Admin only)
+router.post('/', authenticateToken, requireRole('superadmin'), asyncHandler(async (req, res) => {
+  const { room_number, building_id, price, status, tenant_name, tenant_id_number, tenant_phone, occupied_at } = req.body || {};
+  if (typeof room_number !== 'string' || !room_number.trim() || !building_id) {
+    return res.status(400).send('Room number and building required');
+  }
+
+  const trimmedRoomNumber = room_number.trim();
+  if (trimmedRoomNumber.length > 50) {
+    return res.status(400).send('Room number must not exceed 50 characters');
+  }
+
+  const parsedBuildingId = parsePositiveInt(building_id);
+  if (!parsedBuildingId) {
+    return res.status(400).send('Invalid building_id');
+  }
+
+  const statusVal = status || 'empty';
+  if (typeof statusVal !== 'string' || !ALLOWED_STATUSES.has(statusVal)) {
+    return res.status(400).send('Invalid room status');
+  }
+
+  const priceVal = price === undefined || price === '' || price === null ? 0 : parseNonNegativeInt(price);
+  if (priceVal === null) {
+    return res.status(400).send('Price must be a non-negative integer');
+  }
+
+  let tName = null;
+  let tId = null;
+  let tPhone = null;
+  let occAt = null;
+
+  if (statusVal === 'filled') {
+    tName = typeof tenant_name === 'string' ? tenant_name.trim() : null;
+    tId = typeof tenant_id_number === 'string' ? tenant_id_number.trim() : null;
+    tPhone = typeof tenant_phone === 'string' ? tenant_phone.trim() : null;
+    if (occupied_at) {
+      occAt = parseValidDate(occupied_at);
+      if (!occAt) {
+        return res.status(400).send('Invalid occupied_at date');
       }
-      });
+    }
+  }
 
-      // Create a Room (Super Admin only)
-      router.post('/', authenticateToken, requireRole('superadmin'), async (req, res) => {
-      const { room_number, building_id, price, status, tenant_name, tenant_id_number, occupied_at } = req.body;
-      if (!room_number || !building_id) return res.status(400).send('Room number and building required');
+  const [b] = await db.query('SELECT name FROM buildings WHERE id = ?', [parsedBuildingId]);
+  if (b.length === 0) {
+    return res.status(404).send('Building not found');
+  }
+  const bName = b[0].name;
 
-      try {
-      const statusVal = status || 'empty';
-      const priceVal = price || 0;
-
-      let tName = tenant_name;
-      let tId = tenant_id_number;
-      let occAt = occupied_at;
-
-      if (statusVal === 'empty') {
-      tName = null;
-      tId = null;
-      occAt = null;
-      } else if (occAt) {
-      occAt = new Date(occAt);
-      }
-
-    // building_name is legacy, we fetch it from DB for consistency if needed, or just insert.
-    // We will redundancy-fill building_name for now to avoid breaking other legacy queries immediately
-    // although our migration should handle it. Ideally code should switch to building_id solely.
-    // Let's look up the building name for the legacy column.
-    const [b] = await db.query('SELECT name FROM buildings WHERE id = ?', [building_id]);
-    const bName = b.length ? b[0].name : 'Unknown';
-
+  try {
     await db.query(
       'INSERT INTO rooms (room_number, building_id, building_name, price, status, tenant_name, tenant_id_number, tenant_phone, occupied_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [room_number, building_id, bName, priceVal, statusVal, tName, tId, req.body.tenant_phone, occAt]
+      [trimmedRoomNumber, parsedBuildingId, bName, priceVal, statusVal, tName, tId, tPhone, occAt]
     );
-    res.status(201).send('Room created');
+    return res.status(201).send('Room created');
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).send('Room number already exists');
     }
-    console.error(error);
-    res.status(500).send('Internal Server Error');
+    throw error;
   }
-});
+}));
 
 // Update Room (Super Admin)
-router.put('/:id', authenticateToken, requireRole('superadmin'), async (req, res) => {
-    const { room_number, building_id, price } = req.body;
-    
-    try {
-        const [existing] = await db.query('SELECT * FROM rooms WHERE id = ?', [req.params.id]);
-        if (existing.length === 0) return res.status(404).send('Room not found');
+router.put('/:id', authenticateToken, requireRole('superadmin'), asyncHandler(async (req, res) => {
+  const roomId = parsePositiveInt(req.params.id);
+  if (!roomId) {
+    return res.status(400).send('Invalid room ID');
+  }
 
-        // Look up building name if building_id changes
-        let bName = existing[0].building_name;
-        if (building_id) {
-            const [b] = await db.query('SELECT name FROM buildings WHERE id = ?', [building_id]);
-            if (b.length) bName = b[0].name;
-        }
+  const { room_number, building_id, price } = req.body || {};
 
-        await db.query(`
-            UPDATE rooms 
-            SET room_number = ?, 
-                building_id = ?, 
-                building_name = ?,
-                price = ?
-            WHERE id = ?
-        `, [
-            room_number || existing[0].room_number, 
-            building_id || existing[0].building_id,
-            bName,
-            price || existing[0].price,
-            req.params.id
-        ]);
+  const [existing] = await db.query('SELECT * FROM rooms WHERE id = ?', [roomId]);
+  if (existing.length === 0) {
+    return res.status(404).send('Room not found');
+  }
 
-        res.send('Room updated successfully');
-    } catch (error) {
-        if (error.code === 'ER_DUP_ENTRY') {
-            return res.status(409).send('Room number already exists');
-        }
-        console.error(error);
-        res.status(500).send('Internal Server Error');
+  let nextRoomNumber = existing[0].room_number;
+  if (room_number !== undefined && room_number !== '') {
+    if (typeof room_number !== 'string' || !room_number.trim() || room_number.trim().length > 50) {
+      return res.status(400).send('Invalid room_number');
     }
-});
+    nextRoomNumber = room_number.trim();
+  }
+
+  let nextBuildingId = existing[0].building_id;
+  let bName = existing[0].building_name;
+  if (building_id !== undefined && building_id !== '') {
+    const parsedBuildingId = parsePositiveInt(building_id);
+    if (!parsedBuildingId) {
+      return res.status(400).send('Invalid building_id');
+    }
+    const [b] = await db.query('SELECT name FROM buildings WHERE id = ?', [parsedBuildingId]);
+    if (b.length === 0) {
+      return res.status(404).send('Building not found');
+    }
+    nextBuildingId = parsedBuildingId;
+    bName = b[0].name;
+  }
+
+  let nextPrice = existing[0].price;
+  if (price !== undefined && price !== '' && price !== null) {
+    const parsedPrice = parseNonNegativeInt(price);
+    if (parsedPrice === null) {
+      return res.status(400).send('Price must be a non-negative integer');
+    }
+    nextPrice = parsedPrice;
+  }
+
+  try {
+    await db.query(
+      `UPDATE rooms 
+       SET room_number = ?, 
+           building_id = ?, 
+           building_name = ?,
+           price = ?
+       WHERE id = ?`,
+      [nextRoomNumber, nextBuildingId, bName, nextPrice, roomId]
+    );
+
+    return res.send('Room updated successfully');
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).send('Room number already exists');
+    }
+    throw error;
+  }
+}));
 
 // Delete Room (Super Admin)
-router.delete('/:id', authenticateToken, requireRole('superadmin'), async (req, res) => {
-    try {
-        // Check for payments? Usually safe to delete room but payments might be orphaned or we cascade delete.
-        // For safety, let's warn if payments exist or just delete them (CASCADE is not set on payments table in create script usually).
-        // The payments table schema in database.js has FOREIGN KEY (room_id). Usually deletion fails if restrict.
-        // For now, let's try delete.
-        
-        await db.query('DELETE FROM payments WHERE room_id = ?', [req.params.id]); // Clear history first
-        await db.query('DELETE FROM rooms WHERE id = ?', [req.params.id]);
-        
-        res.send('Room deleted successfully');
-    } catch (error) {
-        console.error(error);
-        res.status(500).send('Internal Server Error');
+router.delete('/:id', authenticateToken, requireRole('superadmin'), asyncHandler(async (req, res) => {
+  const roomId = parsePositiveInt(req.params.id);
+  if (!roomId) {
+    return res.status(400).send('Invalid room ID');
+  }
+
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.query('DELETE FROM invoices WHERE room_id = ?', [roomId]);
+    await conn.query('DELETE FROM payments WHERE room_id = ?', [roomId]);
+    const [result] = await conn.query('DELETE FROM rooms WHERE id = ?', [roomId]);
+    if (result.affectedRows === 0) {
+      await conn.rollback();
+      return res.status(404).send('Room not found');
     }
-});
+    await conn.commit();
+    return res.send('Room deleted successfully');
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+}));
 
 module.exports = router;

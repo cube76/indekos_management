@@ -9,14 +9,18 @@ async function setup() {
       user: process.env.DB_USER,
       password: process.env.DB_PASSWORD
     };
-    console.log('Using password:', dbConfig);
 
     console.log(`Attempting connection to ${dbConfig.host}:${dbConfig.port}...`);
     const connection = await mysql.createConnection(dbConfig);
     
     const dbName = process.env.DB_NAME;
-    await connection.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\``);
-    await connection.query(`USE \`${dbName}\``);
+    if (!dbName) {
+      throw new Error('DB_NAME environment variable is required');
+    }
+    const escapedDbName = mysql.escapeId(dbName);
+    await connection.query(`CREATE DATABASE IF NOT EXISTS ${escapedDbName}`);
+    await connection.query(`USE ${escapedDbName}`);
+    await connection.query('DROP TABLE IF EXISTS invoices');
     await connection.query('DROP TABLE IF EXISTS payments');
     await connection.query('DROP TABLE IF EXISTS rooms');
     await connection.query('DROP TABLE IF EXISTS users');

@@ -39,11 +39,11 @@ async function seed() {
         const data = [
             { room: '1', price: 2700000, tenant: null }, // Available
             { room: '2', price: 2500000, tenant: null }, // Available
-            { room: '3', price: 1300000, tenant: 'M Ebni Hannibal', payDate: '2026-01-03', expDate: '2026-02-01' },
-            { room: '4', price: 1300000, tenant: 'Febrianto', payDate: '2025-12-21', expDate: '2026-01-20' },
-            { room: '5', price: 1300000, tenant: 'M Ibnu', payDate: '2026-01-06', expDate: '2026-02-04' },
-            { room: '6', price: 1300000, tenant: 'Aditya', payDate: '2026-01-06', expDate: '2026-02-11' },
-            { room: '7', price: 1300000, tenant: 'Firaas', payDate: '2026-01-15', expDate: '2026-02-12' },
+            { room: '3', price: 1300000, tenant: 'Sample Tenant F4-3', payDate: '2026-01-03', expDate: '2026-02-01' },
+            { room: '4', price: 1300000, tenant: 'Sample Tenant F4-4', payDate: '2025-12-21', expDate: '2026-01-20' },
+            { room: '5', price: 1300000, tenant: 'Sample Tenant F4-5', payDate: '2026-01-06', expDate: '2026-02-04' },
+            { room: '6', price: 1300000, tenant: 'Sample Tenant F4-6', payDate: '2026-01-06', expDate: '2026-02-11' },
+            { room: '7', price: 1300000, tenant: 'Sample Tenant F4-7', payDate: '2026-01-15', expDate: '2026-02-12' },
             { room: '8', price: 1300000, tenant: null }, // Available
         ];
 

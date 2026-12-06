@@ -2,24 +2,35 @@ const axios = require('axios');
 const { db, initDB } = require('../database');
 require('dotenv').config({ path: '../.env' });
 
-const API_URL = 'http://localhost:3693'; // Port from .env or default
+const API_URL = process.env.URL_BASE || 'http://localhost:3693';
 
 async function runScenarios() {
   try {
     console.log('--- Starting Scenario Verification ---');
 
+    const username = process.env.TEST_ADMIN_USERNAME || process.env.SUPER_ADMIN_USERNAME;
+    const password = process.env.TEST_ADMIN_PASSWORD || process.env.SUPER_ADMIN_PASSWORD;
+    if (!username || !password) {
+      throw new Error('Set TEST_ADMIN_USERNAME and TEST_ADMIN_PASSWORD in BE/.env');
+    }
+
     // 1. Authenticate (Super Admin)
-    let token;
+    let sessionCookie;
     try {
-        const login = await axios.post(`${API_URL}/auth/login`, { username: 'admin', password: 'equali' }); // Default creds
-        token = login.data.accessToken;
+        const login = await axios.post(`${API_URL}/auth/login`, { username, password }, {
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const cookies = login.headers['set-cookie'] || [];
+        const tokenCookie = cookies.find((c) => c.startsWith('token='));
+        sessionCookie = tokenCookie ? tokenCookie.split(';')[0] : null;
+        if (!sessionCookie) throw new Error('Missing session cookie');
         console.log('[PASS] Login successful');
     } catch(e) {
         console.error('[FAIL] Login failed. Ensure server is running (node main.js).', e.message);
         process.exit(1);
     }
     
-    const headers = { Authorization: `Bearer ${token}` };
+    const headers = { Cookie: sessionCookie, 'X-Requested-With': 'XMLHttpRequest' };
 
     // Helper to create a room if needed (checking room 999)
     let roomId = 999;

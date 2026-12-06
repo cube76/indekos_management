@@ -1,20 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
 import { Home, CreditCard, ShieldCheck, LogOut, Globe, Bell, BellOff, Menu, X } from 'lucide-react';
 import api from '../services/api';
-import { checkNotificationPermission, subscribeUser } from '../utils/notifications';
+import { checkNotificationPermission } from '../utils/notifications';
 
 function Navbar() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const [overdueCount, setOverdueCount] = useState(0);
-  const [notifPermission, setNotifPermission] = useState(Notification.permission);
+  const [notifPermission, setNotifPermission] = useState(
+    typeof Notification !== 'undefined' ? Notification.permission : 'default'
+  );
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { t, language, toggleLanguage } = useLanguage();
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (!token) return;
+    if (!user) return;
 
     // 1. Poll for Overdue Badge
     const checkNotifications = async () => {
@@ -31,10 +35,12 @@ function Navbar() {
     const interval = setInterval(checkNotifications, 5 * 60 * 1000);
     
     // 2. Check Notification Permission
-    setNotifPermission(Notification.permission);
+    if (typeof Notification !== 'undefined') {
+      setNotifPermission(Notification.permission);
+    }
 
     return () => clearInterval(interval);
-  }, [location.pathname]);
+  }, [location.pathname, user]);
 
   // Close mobile menu when route changes
   useEffect(() => {
@@ -55,12 +61,11 @@ function Navbar() {
   };
 
   if (location.pathname === '/login') return null;
-  const token = localStorage.getItem('token');
-  if (!token) return null;
+  if (!user) return null;
 
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    window.location.href = '/login';
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
   };
 
   const isActive = (path) => location.pathname === path;
@@ -97,7 +102,7 @@ function Navbar() {
     </Link>
   );
 
-  const role = localStorage.getItem('role');
+  const role = user.role;
 
   return (
     <>

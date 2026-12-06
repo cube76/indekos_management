@@ -272,11 +272,10 @@ const generateDocument = async (payment, room, type) => {
   let notesContent = '';
   let termsContent = '';
 
-  const bankDetails = `Pembayaran melalui Transfer:\nRek BNI 2002121349 an Ahmad Dzul Jalaali\nRek Mandiri 1120097100130 an Ahmad Yani\nHarap simpan bukti transfer ini sebagai tanda bukti pembayaran yang sah.`;
-
   if (type === 'INVOICE') {
       notesContent = 'Keterlambatan pembayaran sewa akan dikenakan tarif harian.';
-      termsContent = 'Pembayaran dapat dilakukan secara Cash/Transfer ke\nRek BNI 2002121349 an Ahmad Dzul Jalaali\nRek Mandiri 1120097100130 an Ahmad Yani\nHarap mengirimkan bukti transfer jika melakukan pembayaran dengan metode transfer. Terimakasih';
+      termsContent = payment.payment_bank_details ||
+        'Pembayaran dapat dilakukan secara Cash/Transfer. Harap hubungi pengelola untuk informasi rekening dan mengirimkan bukti transfer jika melakukan pembayaran dengan metode transfer. Terimakasih';
   } else {
       // Receipt
       notesContent = 'LUNAS';

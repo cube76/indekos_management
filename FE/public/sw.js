@@ -1,10 +1,19 @@
+/* global clients */
 self.addEventListener('push', function(event) {
-  const data = event.data.json();
+  let data = {};
+  if (event.data) {
+    try {
+      data = event.data.json();
+    } catch {
+      data = { body: event.data.text() };
+    }
+  }
+
   const title = data.title || 'Notifikasi';
   const options = {
-    body: data.body,
+    body: data.body || '',
     icon: data.icon || '/logo.png',
-    badge: '/notification_badge.png'
+    badge: data.badge || '/notification_badge.png'
   };
 
   event.waitUntil(self.registration.showNotification(title, options));

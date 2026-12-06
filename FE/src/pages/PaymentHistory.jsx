@@ -90,33 +90,58 @@ function PaymentHistory() {
     }
   };
   
+  const sanitizeExcelCell = (value) => {
+    if (typeof value !== 'string') return value;
+    if (/^[=+\-@\t\r]/.test(value)) {
+      return `'${value}`;
+    }
+    return value;
+  };
+
   const exportToExcel = async () => {
     setLoading(true);
     try {
-        const params = {
-            page: 1,
-            limit: 10000,
-            startDate,
-            endDate,
-            building_id: selectedBuilding
-        };
-        
-        const res = await api.get('/payments', { params });
-        const allPayments = res.data.data || res.data;
+        const allPayments = [];
+        let exportPage = 1;
+        let exportTotalPages = 1;
+        let exportTotalProfit = totalProfit;
+
+        while (exportPage <= exportTotalPages) {
+            const params = {
+                page: exportPage,
+                limit: 1000,
+                startDate,
+                endDate,
+                building_id: selectedBuilding
+            };
+
+            const res = await api.get('/payments', { params });
+            const batch = res.data.data || res.data;
+            if (Array.isArray(batch)) {
+                allPayments.push(...batch);
+            }
+            if (res.data.meta) {
+                exportTotalPages = res.data.meta.totalPages || 1;
+                exportTotalProfit = res.data.meta.totalProfit ?? exportTotalProfit;
+            } else {
+                break;
+            }
+            exportPage += 1;
+        }
 
         if (allPayments.length === 0) {
             alert('No data to export');
             return;
         }
 
-        // Format data for Excel
+        // Format data for Excel (sanitize strings against spreadsheet formula injection)
         const dataToExport = allPayments.map(p => ({
-            [t('building')]: p.building_name,
-            [t('room')]: p.room_number,
-            [t('tenant')]: p.tenant_name || '',
-            [t('period')]: `${formatDate(p.period_start)} - ${formatDate(p.period_end)}`,
-            [t('date')]: formatDate(p.payment_date, true),
-            [t('method')]: p.payment_method === 'transfer' ? `Transfer (${p.bank_name || '-'})` : t('cash'),
+            [t('building')]: sanitizeExcelCell(p.building_name || ''),
+            [t('room')]: sanitizeExcelCell(p.room_number || ''),
+            [t('tenant')]: sanitizeExcelCell(p.tenant_name || ''),
+            [t('period')]: sanitizeExcelCell(`${formatDate(p.period_start)} - ${formatDate(p.period_end)}`),
+            [t('date')]: sanitizeExcelCell(formatDate(p.payment_date, true)),
+            [t('method')]: sanitizeExcelCell(p.payment_method === 'transfer' ? `Transfer (${p.bank_name || '-'})` : t('cash')),
             [t('amount')]: parseFloat(p.amount)
         }));
 
@@ -129,7 +154,7 @@ function PaymentHistory() {
             [t('period')]: '',
             [t('date')]: '',
             [t('method')]: t('sum').toUpperCase(),
-            [t('amount')]: parseFloat(totalProfit)
+            [t('amount')]: parseFloat(exportTotalProfit)
         };
         dataToExport.push(totalRow);
 

@@ -18,12 +18,21 @@ whatsappService.sendWhatsAppMessage = async (phone, message) => {
 async function runCronVerification() {
     console.log('--- Starting Cron Verification ---');
     try {
-        const API_URL = 'http://localhost:3693';
+        const API_URL = process.env.URL_BASE || 'http://localhost:3693';
+        const username = process.env.TEST_ADMIN_USERNAME || process.env.SUPER_ADMIN_USERNAME;
+        const password = process.env.TEST_ADMIN_PASSWORD || process.env.SUPER_ADMIN_PASSWORD;
+        if (!username || !password) {
+          throw new Error('Set TEST_ADMIN_USERNAME and TEST_ADMIN_PASSWORD in BE/.env');
+        }
         
         // 1. Login
-        const login = await axios.post(`${API_URL}/auth/login`, { username: 'admin', password: 'equali' });
-        const token = login.data.accessToken;
-        const headers = { Authorization: `Bearer ${token}` };
+        const login = await axios.post(`${API_URL}/auth/login`, { username, password }, {
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const cookies = login.headers['set-cookie'] || [];
+        const tokenCookie = cookies.find((c) => c.startsWith('token='));
+        const sessionCookie = tokenCookie ? tokenCookie.split(';')[0] : '';
+        const headers = { Cookie: sessionCookie, 'X-Requested-With': 'XMLHttpRequest' };
 
         // 2. Ensure we have an overdue room (Reuse room 999 from previous test or create new)
         let roomId;

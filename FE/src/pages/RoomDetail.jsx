@@ -62,10 +62,6 @@ function RoomDetail() {
     try {
       const res = await api.get(`/rooms/${id}`);
       setRoom(res.data);
-      
-      // Reset forms on refresh
-      setShowPaymentForm(false);
-      setShowTenantForm(false);
     } catch (error) {
       console.error('Failed to fetch room:', error);
     } finally {
@@ -661,7 +657,7 @@ function RoomDetail() {
                 </div>
                 <div className="form-group" style={{ marginBottom: '1rem' }}>
                     <label style={{display:'block', marginBottom:'0.2rem'}}>{t('phoneNumber')}</label>
-                    <input type="number" value={tenantPhone} onChange={e => setTenantPhone(e.target.value)} required style={{width:'100%', padding:'0.5rem'}} />
+                    <input type="tel" inputMode="numeric" value={tenantPhone} onChange={e => setTenantPhone(e.target.value)} required style={{width:'100%', padding:'0.5rem'}} />
                 </div>
                 <div className="form-group" style={{ marginBottom: '1rem' }}>
                     <label style={{display:'block', marginBottom:'0.2rem'}}>{t('idNumber')}</label>

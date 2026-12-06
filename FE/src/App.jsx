@@ -1,7 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Link, useLocation, Navigate } from 'react-router-dom';
-import { useLanguage } from './context/LanguageContext';
-import api from './services/api'; // Import API
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import RoomDetail from './pages/RoomDetail';
@@ -9,107 +7,76 @@ import PaymentHistory from './pages/PaymentHistory';
 import AdminPanel from './pages/AdminPanel';
 import PdfPreviewPage from './pages/PdfPreviewPage';
 import GlobalLoader from './components/GlobalLoader';
-
-
-import { subscribeUser } from './utils/notifications';
-
-// Navbar Component moved to ./components/Navbar.jsx
 import Navbar from './components/Navbar';
+import { LanguageProvider } from './context/LanguageContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 
-// Protected Route Wrapper
-const ProtectedRoute = ({ children }) => {
-  const [isValid, setIsValid] = React.useState(null);
-  const location = useLocation();
+// Protected Route Wrapper (backed by server-verified AuthContext)
+const ProtectedRoute = ({ children, requiredRole }) => {
+  const { user, loading } = useAuth();
 
-  React.useEffect(() => {
-    // 1. Initial SW Registration (Global)
-    if ('serviceWorker' in navigator) {
-      // 1. First, clear out any old ghosts
-      navigator.serviceWorker.getRegistrations().then(function(registrations) {
-        for(let registration of registrations) {
-          registration.unregister();
-        }
-      }).then(() => {
-        // 2. Then, safely register your brand new Service Worker
-        navigator.serviceWorker.register('/sw.js')
-          .then(registration => {
-              console.log('NEW Service Worker Registered successfully!');
-          })
-          .catch(err => console.error('SW Error:', err));
-      });
-    }
-
-    const verifyToken = async () => {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        setIsValid(false);
-        return;
-      }
-
-      try {
-        await api.get('/auth/verify');
-        setIsValid(true);
-      } catch (error) {
-        console.error('Token verification failed:', error);
-        localStorage.removeItem('token');
-        setIsValid(false);
-      }
-    };
-
-    verifyToken();
-  }, [location.pathname]);
-
-  if (isValid === null) {
-    return <div style={{ padding: '2rem', textAlign: 'center' }}>Loading...</div>; // Or a spinner
+  if (loading) {
+    return <div style={{ padding: '2rem', textAlign: 'center' }}>Loading...</div>;
   }
 
-  if (!isValid) {
+  if (!user) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (requiredRole && user.role !== requiredRole) {
+    return <Navigate to="/dashboard" replace />;
   }
 
   return children;
 };
 
-import { LanguageProvider } from './context/LanguageContext';
-
 function App() {
+  React.useEffect(() => {
+    // Register Service Worker once at application startup
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js')
+        .catch((err) => console.error('SW Error:', err));
+    }
+  }, []);
+
   return (
     <LanguageProvider>
-      <Router>
-        <GlobalLoader />
-      <Navbar />
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/dashboard" element={
-          <ProtectedRoute>
-            <Dashboard />
-          </ProtectedRoute>
-        } />
-         {/* Placeholders until files are created */}
-        <Route path="/room/:id" element={
-          <ProtectedRoute>
-             <RoomDetail />
-          </ProtectedRoute>
-        } />
-        <Route path="/payments" element={
-          <ProtectedRoute>
-             <PaymentHistory />
-          </ProtectedRoute>
-        } />
-        <Route path="/admin" element={
-          <ProtectedRoute>
-             <AdminPanel />
-          </ProtectedRoute>
-        } />
-        <Route path="/preview" element={
-          <ProtectedRoute>
-             <PdfPreviewPage />
-          </ProtectedRoute>
-        } />
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
-    </Router>
+      <AuthProvider>
+        <Router>
+          <GlobalLoader />
+          <Navbar />
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/dashboard" element={
+              <ProtectedRoute>
+                <Dashboard />
+              </ProtectedRoute>
+            } />
+            <Route path="/room/:id" element={
+              <ProtectedRoute>
+                <RoomDetail />
+              </ProtectedRoute>
+            } />
+            <Route path="/payments" element={
+              <ProtectedRoute>
+                <PaymentHistory />
+              </ProtectedRoute>
+            } />
+            <Route path="/admin" element={
+              <ProtectedRoute requiredRole="superadmin">
+                <AdminPanel />
+              </ProtectedRoute>
+            } />
+            <Route path="/preview" element={
+              <ProtectedRoute>
+                <PdfPreviewPage />
+              </ProtectedRoute>
+            } />
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="*" element={<Navigate to="/login" replace />} />
+          </Routes>
+        </Router>
+      </AuthProvider>
     </LanguageProvider>
   );
 }
