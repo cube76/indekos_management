@@ -130,7 +130,7 @@ function PaymentHistory() {
         }
 
         if (allPayments.length === 0) {
-            alert('No data to export');
+            alert(t('noDataToExport'));
             return;
         }
 
@@ -237,7 +237,7 @@ function PaymentHistory() {
 
     } catch (error) {
         console.error("Export failed", error);
-        alert("Export failed");
+        alert(t('exportFail'));
     } finally {
         setLoading(false);
     }

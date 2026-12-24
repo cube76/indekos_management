@@ -43,7 +43,7 @@ function AdminPanel() {
         subscribeToPush();
     } catch (error) {
         console.error("Failed to load admin data", error);
-        alert("Failed to load data: " + (error.response?.data || error.message));
+        alert(`${t('loadDataFail')}: ` + (error.response?.data || error.message));
     } finally {
         setLoading(false);
     }
@@ -246,7 +246,7 @@ function AdminPanel() {
                         await api.post('/notifications/trigger');
                         alert(t('triggerSuccess'));
                     } catch (e) {
-                         alert('Failed: ' + e.message);
+                         alert(`${t('failed')}: ` + e.message);
                     }
                 }
             }}
@@ -430,12 +430,12 @@ function AdminPanel() {
                       }
                       const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
                       if (!allowedTypes.includes(file.type)) {
-                        alert('Only JPEG, PNG, GIF, or WebP images are allowed.');
+                        alert(t('invalidLogoType'));
                         e.target.value = '';
                         return;
                       }
                       if (file.size > 5 * 1024 * 1024) {
-                        alert('Logo file must be 5MB or smaller.');
+                        alert(t('logoTooLarge'));
                         e.target.value = '';
                         return;
                       }

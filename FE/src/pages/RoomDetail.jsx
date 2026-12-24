@@ -191,7 +191,7 @@ function RoomDetail() {
         navigate('/preview', { state: { pdfData: data } });
     } catch (error) {
         console.error(error);
-        alert('Failed to generate invoice: ' + (error.response?.data || error.message));
+        alert(`${t('generateInvoiceFail')}: ` + (error.response?.data || error.message));
     } finally {
         setIsSubmitting(false);
     }
@@ -211,7 +211,7 @@ function RoomDetail() {
     if (modal.type === 'TENANT_FORM') {
          // Validate Required Fields
         if (!tenantName.trim() || !tenantPhone.trim() || !tenantId.trim() || !occupiedAt) {
-            alert('Please fill in all tenant details.');
+            alert(t('fillTenantDetails'));
             return;
         }
 
@@ -226,7 +226,7 @@ function RoomDetail() {
     try {
         if (modal.type === 'PAYMENT_FORM') {
             if (paymentMethod === 'transfer' && !bankName) {
-                alert('Please select a Bank Name for the transfer.');
+                alert(t('selectBankRequired'));
                 setIsSubmitting(false);
                 return;
             }
@@ -260,7 +260,7 @@ function RoomDetail() {
 
     } catch (error) {
         console.error(error);
-        alert('Action failed: ' + (error.response?.data || error.message));
+        alert(`${t('actionFailed')}: ` + (error.response?.data || error.message));
     } finally {
         setIsSubmitting(false);
     }

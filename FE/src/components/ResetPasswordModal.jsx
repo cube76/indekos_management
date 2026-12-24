@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import api from '../services/api';
+import { useLanguage } from '../context/LanguageContext';
 
 function ResetPasswordModal({ isOpen, onClose, userId, username }) {
+  const { t } = useLanguage();
   const [newPassword, setNewPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -12,11 +14,11 @@ function ResetPasswordModal({ isOpen, onClose, userId, username }) {
     setLoading(true);
     try {
       await api.put(`/auth/users/${userId}/password`, { newPassword });
-      alert('Password reset successfully!');
+      alert(t('resetPasswordSuccess'));
       onClose();
       setNewPassword('');
     } catch (error) {
-      alert('Failed to reset password: ' + (error.response?.data || error.message));
+      alert(`${t('resetPasswordFail')}: ` + (error.response?.data || error.message));
     } finally {
       setLoading(false);
     }
@@ -34,12 +36,12 @@ function ResetPasswordModal({ isOpen, onClose, userId, username }) {
           position: 'absolute', top: '10px', right: '10px', background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer'
         }}>&times;</button>
         
-        <h2>Reset Password</h2>
-        <p style={{ marginBottom: '1rem', color: '#666' }}>Reseting password for: <strong>{username}</strong></p>
+        <h2>{t('resetPassword')}</h2>
+        <p style={{ marginBottom: '1rem', color: '#666' }}>{t('resettingPasswordFor')} <strong>{username}</strong></p>
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label>New Password</label>
+            <label>{t('newPassword')}</label>
             <input 
               type="password" 
               value={newPassword} 
@@ -51,9 +53,9 @@ function ResetPasswordModal({ isOpen, onClose, userId, username }) {
             />
           </div>
           <div style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-            <button type="button" onClick={onClose} className="btn btn-secondary">Cancel</button>
+            <button type="button" onClick={onClose} className="btn btn-secondary">{t('cancel')}</button>
             <button type="submit" disabled={loading} className="btn btn-danger">
-              {loading ? 'Resetting...' : 'Reset Password'}
+              {loading ? t('resetting') : t('resetPassword')}
             </button>
           </div>
         </form>
