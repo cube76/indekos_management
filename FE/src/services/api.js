@@ -76,7 +76,7 @@ const apiService = {
   updateRoom: (id, data) => api.put(`/rooms/${id}`, data),
   deleteRoom: (id) => api.delete(`/rooms/${id}`),
   assignTenant: (id, data) => api.post(`/rooms/${id}/tenant`, data),
-  moveOut: (id) => api.post(`/rooms/${id}/moveout`),
+  moveOut: (id, data) => api.post(`/rooms/${id}/moveout`, data),
 
   // Buildings
   getBuildings: () => api.get('/buildings'),

@@ -51,7 +51,8 @@ function toLocalYmd(date) {
 // Get all rooms (sorted by building name, then room number)
 router.get('/', authenticateToken, asyncHandler(async (req, res) => {
   const query = `
-    SELECT r.*, b.name as building_name, b.logo_url as building_logo, MAX(p.period_end) as latest_payment_end
+    SELECT r.*, b.name as building_name, b.logo_url as building_logo,
+           MAX(CASE WHEN r.tenant_start_payment_id IS NULL OR p.id >= r.tenant_start_payment_id THEN p.period_end END) as latest_payment_end
     FROM rooms r
     LEFT JOIN buildings b ON r.building_id = b.id
     LEFT JOIN payments p ON r.id = p.room_id
@@ -104,8 +105,10 @@ router.get('/:id', authenticateToken, asyncHandler(async (req, res) => {
 
   const room = rooms[0];
   const [lastPayment] = await db.query(
-    'SELECT period_end FROM payments WHERE room_id = ? ORDER BY period_end DESC LIMIT 1',
-    [roomId]
+    `SELECT period_end FROM payments
+     WHERE room_id = ? AND (? IS NULL OR id >= ?)
+     ORDER BY period_end DESC LIMIT 1`,
+    [roomId, room.tenant_start_payment_id ?? null, room.tenant_start_payment_id ?? null]
   );
 
   let isOverdue = false;
@@ -124,11 +127,23 @@ router.get('/:id', authenticateToken, asyncHandler(async (req, res) => {
     isOverdue = new Date() > nextDueDate;
   }
 
+  let minMoveInDate = null;
+  if (room.moved_out_at) {
+    minMoveInDate = room.moved_out_at;
+  } else {
+    const [latestOverall] = await db.query(
+      'SELECT MAX(GREATEST(period_start, period_end)) AS latest_period_end FROM payments WHERE room_id = ?',
+      [roomId]
+    );
+    minMoveInDate = latestOverall[0]?.latest_period_end || null;
+  }
+
   return res.json({
     ...room,
     nextDueDate,
     isOverdue,
-    latest_payment_end: latestPaymentEnd
+    latest_payment_end: latestPaymentEnd,
+    min_move_in_date: minMoveInDate
   });
 }));
 
@@ -139,9 +154,46 @@ router.post('/:id/moveout', authenticateToken, asyncHandler(async (req, res) => 
     return res.status(400).send('Invalid room ID');
   }
 
-  const [rooms] = await db.query('SELECT id FROM rooms WHERE id = ?', [roomId]);
+  const { move_out_date } = req.body || {};
+
+  const [rooms] = await db.query(
+    'SELECT id, status, occupied_at FROM rooms WHERE id = ?',
+    [roomId]
+  );
   if (rooms.length === 0) {
     return res.status(404).send('Room not found');
+  }
+
+  const room = rooms[0];
+
+  // Keep move-out idempotent when room is already empty
+  if (room.status === 'empty') {
+    return res.send('Tenant moved out successfully');
+  }
+
+  const today = new Date();
+  const todayYmd = toLocalYmd(today);
+
+  let moveOutDate = today;
+  if (move_out_date !== undefined && move_out_date !== null && move_out_date !== '') {
+    moveOutDate = parseValidDate(move_out_date);
+    if (!moveOutDate) {
+      return res.status(400).send('Invalid move_out_date');
+    }
+  }
+
+  const moveOutYmd = toLocalYmd(moveOutDate);
+  if (moveOutYmd > todayYmd) {
+    return res.status(400).send('Move-out date cannot be in the future');
+  }
+
+  if (room.occupied_at) {
+    const occupiedAtYmd = toLocalYmd(new Date(room.occupied_at));
+    if (occupiedAtYmd <= todayYmd && moveOutYmd < occupiedAtYmd) {
+      return res
+        .status(400)
+        .send(`Move-out date cannot be before tenant move-in date (${occupiedAtYmd})`);
+    }
   }
 
   await db.query(
@@ -150,9 +202,11 @@ router.post('/:id/moveout', authenticateToken, asyncHandler(async (req, res) => 
          tenant_name = NULL, 
          tenant_id_number = NULL, 
          tenant_phone = NULL, 
-         occupied_at = NULL 
+         occupied_at = NULL,
+         moved_out_at = ?,
+         tenant_start_payment_id = NULL
      WHERE id = ?`,
-    [roomId]
+    [moveOutDate, roomId]
   );
 
   return res.send('Tenant moved out successfully');
@@ -203,23 +257,40 @@ router.post('/:id/tenant', authenticateToken, asyncHandler(async (req, res) => {
       return res.status(400).send('Room is already filled');
     }
 
-    // Prevent move-in date from overlapping with any previous rental/payment period for this room
-    const [latestPayments] = await conn.query(
-      'SELECT MAX(GREATEST(period_start, period_end)) AS latest_period_end FROM payments WHERE room_id = ?',
-      [roomId]
-    );
-    const latestPeriodEnd = latestPayments[0]?.latest_period_end || null;
+    // Prevent move-in date from overlapping with previous occupancy/payment data for this room
+    let minMoveInYmd = null;
+    if (rooms[0].moved_out_at) {
+      minMoveInYmd = toLocalYmd(new Date(rooms[0].moved_out_at));
+    } else {
+      const [latestPayments] = await conn.query(
+        'SELECT MAX(GREATEST(period_start, period_end)) AS latest_period_end FROM payments WHERE room_id = ?',
+        [roomId]
+      );
+      const latestPeriodEnd = latestPayments[0]?.latest_period_end || null;
+      if (latestPeriodEnd) {
+        minMoveInYmd = toLocalYmd(new Date(latestPeriodEnd));
+      }
+    }
 
-    if (latestPeriodEnd) {
+    if (minMoveInYmd) {
       const moveInYmd = toLocalYmd(formattedDate);
-      const latestEndYmd = toLocalYmd(new Date(latestPeriodEnd));
-      if (moveInYmd < latestEndYmd) {
+      if (moveInYmd < minMoveInYmd) {
         await conn.rollback();
         return res
           .status(409)
-          .send(`Move-in date overlaps with previous data (must be on or after ${latestEndYmd})`);
+          .send(`Move-in date overlaps with previous data (must be on or after ${minMoveInYmd})`);
       }
     }
+
+    // Automatically record first month's payment
+    const periodStart = new Date(formattedDate);
+    const periodEnd = addMonths(periodStart, 1);
+
+    const [paymentResult] = await conn.query(
+      `INSERT INTO payments (room_id, amount, period_start, period_end, payment_date, tenant_name)
+       VALUES (?, ?, ?, ?, NOW(), ?)`,
+      [roomId, rooms[0].price, periodStart, periodEnd, trimmedName]
+    );
 
     await conn.query(
       `UPDATE rooms 
@@ -227,19 +298,11 @@ router.post('/:id/tenant', authenticateToken, asyncHandler(async (req, res) => {
            tenant_name = ?, 
            tenant_id_number = ?, 
            tenant_phone = ?, 
-           occupied_at = ? 
+           occupied_at = ?,
+           moved_out_at = NULL,
+           tenant_start_payment_id = ?
        WHERE id = ?`,
-      [trimmedName, trimmedIdNumber, trimmedPhone, formattedDate, roomId]
-    );
-
-    // Automatically record first month's payment
-    const periodStart = new Date(formattedDate);
-    const periodEnd = addMonths(periodStart, 1);
-
-    await conn.query(
-      `INSERT INTO payments (room_id, amount, period_start, period_end, payment_date, tenant_name)
-       VALUES (?, ?, ?, ?, NOW(), ?)`,
-      [roomId, rooms[0].price, periodStart, periodEnd, trimmedName]
+      [trimmedName, trimmedIdNumber, trimmedPhone, formattedDate, paymentResult.insertId, roomId]
     );
 
     await conn.commit();

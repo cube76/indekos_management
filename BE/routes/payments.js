@@ -257,8 +257,10 @@ router.get('/:roomId/status', authenticateToken, asyncHandler(async (req, res) =
   }
 
   const [lastPayment] = await db.query(
-    'SELECT period_end FROM payments WHERE room_id = ? ORDER BY period_end DESC LIMIT 1',
-    [roomId]
+    `SELECT period_end FROM payments
+     WHERE room_id = ? AND (? IS NULL OR id >= ?)
+     ORDER BY period_end DESC LIMIT 1`,
+    [roomId, room.tenant_start_payment_id ?? null, room.tenant_start_payment_id ?? null]
   );
 
   let nextDueDate;

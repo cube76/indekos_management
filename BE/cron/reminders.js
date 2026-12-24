@@ -34,8 +34,10 @@ const checkOverdueAndNotify = async (isManual = false) => {
     for (const room of rooms) {
       // 2. Determine Next Due Date
       const [lastPayment] = await db.query(
-        'SELECT period_end FROM payments WHERE room_id = ? ORDER BY period_end DESC LIMIT 1',
-        [room.id]
+        `SELECT period_end FROM payments
+         WHERE room_id = ? AND (? IS NULL OR id >= ?)
+         ORDER BY period_end DESC LIMIT 1`,
+        [room.id, room.tenant_start_payment_id ?? null, room.tenant_start_payment_id ?? null]
       );
 
       let nextDueDate;

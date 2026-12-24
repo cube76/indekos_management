@@ -32,6 +32,10 @@ function RoomDetail() {
   const [tenantPhone, setTenantPhone] = useState('');
   const [occupiedAt, setOccupiedAt] = useState('');
 
+  // Move Out Form State
+  const [moveOutMode, setMoveOutMode] = useState('today'); // 'today' or 'custom'
+  const [moveOutDate, setMoveOutDate] = useState('');
+
   // Pagination State for History
   const [history, setHistory] = useState([]);
   const [page, setPage] = useState(1);
@@ -108,7 +112,11 @@ function RoomDetail() {
     return `${year}-${month}-${day}`;
   };
 
-  const minMoveInDate = room?.latest_payment_end ? toLocalYMD(room.latest_payment_end) : '';
+  const todayYmd = toLocalYMD(new Date());
+  const minMoveInDateSource = room?.min_move_in_date || room?.moved_out_at || room?.latest_payment_end || null;
+  const minMoveInDate = minMoveInDateSource ? toLocalYMD(minMoveInDateSource) : '';
+  const occupiedAtYmd = room?.occupied_at ? toLocalYMD(room.occupied_at) : '';
+  const minMoveOutDate = occupiedAtYmd && occupiedAtYmd <= todayYmd ? occupiedAtYmd : '';
 
   // Helper to Calculate Next Period
   const getNextPeriod = () => {
@@ -169,6 +177,8 @@ function RoomDetail() {
   };
 
   const triggerMoveOut = () => {
+    setMoveOutMode('today');
+    setMoveOutDate(toLocalYMD(new Date()));
     setModal({
         isOpen: true,
         title: isSevereOverdue() ? t('confirmForceMoveOutTitle') : t('confirmMoveOutTitle'),
@@ -217,7 +227,23 @@ function RoomDetail() {
 
         // Validate Date against previous rental/payment history (no overlap)
         if (minMoveInDate && occupiedAt < minMoveInDate) {
-            alert(`${t('moveInDateOverlapError')} ${formatDate(room.latest_payment_end)}.`);
+            alert(`${t('moveInDateOverlapError')} ${formatDate(minMoveInDateSource)}.`);
+            return;
+        }
+    }
+
+    if (modal.type === 'MOVEOUT') {
+        const selectedMoveOutDate = moveOutMode === 'today' ? todayYmd : moveOutDate;
+        if (moveOutMode === 'custom' && !moveOutDate) {
+            alert(t('moveOutDateRequired'));
+            return;
+        }
+        if (selectedMoveOutDate > todayYmd) {
+            alert(t('moveOutDateFutureError'));
+            return;
+        }
+        if (minMoveOutDate && selectedMoveOutDate < minMoveOutDate) {
+            alert(`${t('moveOutDateBeforeMoveInError')} (${formatDate(room.occupied_at)}).`);
             return;
         }
     }
@@ -248,7 +274,8 @@ function RoomDetail() {
             fetchHistory();
         } 
         else if (modal.type === 'MOVEOUT') {
-            await api.post(`/rooms/${id}/moveout`);
+            const selectedMoveOutDate = moveOutMode === 'today' ? todayYmd : moveOutDate;
+            await api.post(`/rooms/${id}/moveout`, { move_out_date: selectedMoveOutDate });
             setSuccessModal({ isOpen: true, message: t('moveOutSuccess') });
         }
         
@@ -380,7 +407,14 @@ function RoomDetail() {
                 <p style={{ margin: '0.2rem 0', fontSize: '0.9rem' }}>{t('nextDue')}: {formatDate(room.nextDueDate)}</p>
               </div>
             ) : (
-                <p><em>{t('empty')}</em></p>
+                <div>
+                  <p><em>{t('empty')}</em></p>
+                  {room.moved_out_at && (
+                    <p style={{ margin: '0.2rem 0', fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                      {t('lastMovedOut')}: {formatDate(room.moved_out_at)}
+                    </p>
+                  )}
+                </div>
             )}
           </div>
 
@@ -666,7 +700,7 @@ function RoomDetail() {
                     />
                     <small style={{ color: 'var(--text-secondary)' }}>
                       {minMoveInDate
-                        ? `${t('moveInDateMinNote')}: ${formatDate(room.latest_payment_end)}`
+                        ? `${room.moved_out_at ? t('moveInDateMoveOutNote') : t('moveInDateMinNote')}: ${formatDate(minMoveInDateSource)}`
                         : t('moveInDateNote')}
                     </small>
                 </div>
@@ -674,7 +708,50 @@ function RoomDetail() {
         )}
 
         {modal.type === 'MOVEOUT' && (
-            <p>{t('confirmMoveOutMsg')}</p>
+            <div>
+                <p style={{ marginBottom: '1rem' }}>{t('confirmMoveOutMsg')}</p>
+                <div className="form-group" style={{ marginBottom: '1rem' }}>
+                    <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 500 }}>{t('moveOutDate')}</label>
+                    <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+                        <label style={{ cursor: 'pointer' }}>
+                            <input
+                                type="radio"
+                                name="moveOutMode"
+                                value="today"
+                                checked={moveOutMode === 'today'}
+                                onChange={() => setMoveOutMode('today')}
+                            /> {t('today')} ({formatDate(new Date())})
+                        </label>
+                        <label style={{ cursor: 'pointer' }}>
+                            <input
+                                type="radio"
+                                name="moveOutMode"
+                                value="custom"
+                                checked={moveOutMode === 'custom'}
+                                onChange={() => setMoveOutMode('custom')}
+                            /> {t('chooseDate')}
+                        </label>
+                    </div>
+                </div>
+                {moveOutMode === 'custom' && (
+                    <div className="form-group" style={{ marginBottom: '0.5rem' }}>
+                        <input
+                            type="date"
+                            value={moveOutDate}
+                            onChange={e => setMoveOutDate(e.target.value)}
+                            min={minMoveOutDate || undefined}
+                            max={todayYmd}
+                            required
+                            style={{ width: '100%', padding: '0.5rem' }}
+                        />
+                        <small style={{ color: 'var(--text-secondary)' }}>
+                            {minMoveOutDate
+                              ? `${formatDate(room.occupied_at)} - ${formatDate(new Date())}`
+                              : t('moveOutDateRangeNote')}
+                        </small>
+                    </div>
+                )}
+            </div>
         )}
       </Modal>
 

@@ -78,6 +78,8 @@ async function initDB() {
         tenant_id_number VARCHAR(100),
         tenant_phone VARCHAR(50), 
         occupied_at DATETIME,
+        moved_out_at DATETIME,
+        tenant_start_payment_id INT,
         FOREIGN KEY (building_id) REFERENCES buildings(id) ON DELETE SET NULL
       )
     `);
@@ -103,6 +105,26 @@ async function initDB() {
         await db.query('ALTER TABLE rooms MODIFY price INT DEFAULT 0');
     } catch (err) {
         console.error('Failed to migrate room price to INT:', err);
+    }
+
+    // Migration: Add moved_out_at column for tracking explicit tenant move-out date
+    try {
+        await db.query('SELECT moved_out_at FROM rooms LIMIT 1');
+    } catch (err) {
+        if (err.code === 'ER_BAD_FIELD_ERROR') {
+            console.log('Migrating: Adding moved_out_at column to rooms table...');
+            await db.query('ALTER TABLE rooms ADD COLUMN moved_out_at DATETIME NULL AFTER occupied_at');
+        }
+    }
+
+    // Migration: Add tenant_start_payment_id to scope active tenant payments cleanly after early move-outs
+    try {
+        await db.query('SELECT tenant_start_payment_id FROM rooms LIMIT 1');
+    } catch (err) {
+        if (err.code === 'ER_BAD_FIELD_ERROR') {
+            console.log('Migrating: Adding tenant_start_payment_id column to rooms table...');
+            await db.query('ALTER TABLE rooms ADD COLUMN tenant_start_payment_id INT NULL AFTER moved_out_at');
+        }
     }
 
     console.log('Rooms table checked/created.');

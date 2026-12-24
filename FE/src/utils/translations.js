@@ -102,7 +102,16 @@ export const translations = {
     paymentPeriod: "Periode Pembayaran",
     moveInDateNote: "Tanggal bebas dipilih (belum ada data sewa sebelumnya)",
     moveInDateMinNote: "Harus pada atau setelah akhir periode sewa sebelumnya",
+    moveInDateMoveOutNote: "Harus pada atau setelah tanggal pindah keluar sebelumnya",
     moveInDateOverlapError: "Tanggal masuk bertumpuk dengan data sebelumnya. Harus pada atau setelah",
+    moveOutDate: "Tanggal Pindah Keluar",
+    today: "Hari Ini",
+    chooseDate: "Pilih Tanggal",
+    moveOutDateRequired: "Mohon pilih tanggal pindah keluar.",
+    moveOutDateFutureError: "Tanggal pindah keluar tidak boleh di masa depan.",
+    moveOutDateBeforeMoveInError: "Tanggal pindah keluar tidak boleh sebelum tanggal masuk penyewa",
+    moveOutDateRangeNote: "Sampai hari ini",
+    lastMovedOut: "Terakhir Pindah Keluar",
     
     // History Table
     dateRecorded: "Tanggal Dicatat",
@@ -277,7 +286,16 @@ export const translations = {
     paymentPeriod: "Payment Period",
     moveInDateNote: "Any date is allowed (no previous rental data)",
     moveInDateMinNote: "Must be on or after the previous rental period end",
+    moveInDateMoveOutNote: "Must be on or after the previous move-out date",
     moveInDateOverlapError: "Move-in date overlaps with previous data. Must be on or after",
+    moveOutDate: "Move Out Date",
+    today: "Today",
+    chooseDate: "Choose Date",
+    moveOutDateRequired: "Please select a move-out date.",
+    moveOutDateFutureError: "Move-out date cannot be in the future.",
+    moveOutDateBeforeMoveInError: "Move-out date cannot be before tenant move-in date",
+    moveOutDateRangeNote: "Up to today",
+    lastMovedOut: "Last Moved Out",
     
     // History Table
     dateRecorded: "Date Recorded",
