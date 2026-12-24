@@ -90,6 +90,26 @@ function RoomDetail() {
     setPage(newPage);
   };
 
+  // Format Date to YYYY-MM-DD in Asia/Jakarta timezone
+  const toLocalYMD = (d) => {
+    const date = new Date(d);
+    if (isNaN(date.getTime())) return '';
+    const options = {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    };
+    const formatter = new Intl.DateTimeFormat('id-ID', options);
+    const parts = formatter.formatToParts(date);
+    const year = parts.find(p => p.type === 'year').value;
+    const month = parts.find(p => p.type === 'month').value;
+    const day = parts.find(p => p.type === 'day').value;
+    return `${year}-${month}-${day}`;
+  };
+
+  const minMoveInDate = room?.latest_payment_end ? toLocalYMD(room.latest_payment_end) : '';
+
   // Helper to Calculate Next Period
   const getNextPeriod = () => {
     if (!room) return { start: '', end: '' };
@@ -108,23 +128,6 @@ function RoomDetail() {
     if (end.getDate() !== start.getDate()) {
         end.setDate(0); // Snap to last day of previous month (Feb 28/29)
     }
-
-    // FIX: Use local time string construction instead of toISOString() (which is UTC)
-    // AND enforce Asia/Jakarta timezone as per requirement
-    const toLocalYMD = (d) => {
-        const options = {
-            timeZone: 'Asia/Jakarta',
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit'
-        };
-        const formatter = new Intl.DateTimeFormat('id-ID', options);
-        const parts = formatter.formatToParts(d);
-        const year = parts.find(p => p.type === 'year').value;
-        const month = parts.find(p => p.type === 'month').value;
-        const day = parts.find(p => p.type === 'day').value;
-        return `${year}-${month}-${day}`;
-    };
 
     return {
       start: toLocalYMD(start),
@@ -212,21 +215,9 @@ function RoomDetail() {
             return;
         }
 
-        // Validate Date
-        const moveIn = new Date(occupiedAt);
-        const today = new Date();
-        const maxDate = new Date();
-        maxDate.setMonth(maxDate.getMonth() + 2);
-        const minDate = new Date(today.getFullYear(), today.getMonth(), 1); 
-        minDate.setHours(0, 0, 0, 0); 
-        moveIn.setHours(0, 0, 0, 0);
-
-        if (moveIn > maxDate) {
-            alert('Move-in date cannot be more than 2 months in the future.');
-            return;
-        }
-        if (moveIn < minDate) {
-            alert('Cannot assign move-in date for a past month.');
+        // Validate Date against previous rental/payment history (no overlap)
+        if (minMoveInDate && occupiedAt < minMoveInDate) {
+            alert(`${t('moveInDateOverlapError')} ${formatDate(room.latest_payment_end)}.`);
             return;
         }
     }
@@ -669,12 +660,15 @@ function RoomDetail() {
                     type="date" 
                     value={occupiedAt} 
                     onChange={e => setOccupiedAt(e.target.value)} 
-                    max={new Date(new Date().setMonth(new Date().getMonth() + 2)).toISOString().split('T')[0]}
-                    min={new Date(new Date().setDate(1)).toISOString().split('T')[0]} 
+                    min={minMoveInDate || undefined}
                     required 
                     style={{width:'100%', padding:'0.5rem'}}
                     />
-                    <small style={{ color: 'var(--text-secondary)' }}>{t('moveInDateNote')}</small>
+                    <small style={{ color: 'var(--text-secondary)' }}>
+                      {minMoveInDate
+                        ? `${t('moveInDateMinNote')}: ${formatDate(room.latest_payment_end)}`
+                        : t('moveInDateNote')}
+                    </small>
                 </div>
             </form>
         )}

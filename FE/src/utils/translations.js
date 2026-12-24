@@ -100,7 +100,9 @@ export const translations = {
     selectBank: "Pilih Bank",
     amountFixed: "Jumlah (Tetap)",
     paymentPeriod: "Periode Pembayaran",
-    moveInDateNote: "Bulan ini atau maksimal 2 bulan ke depan",
+    moveInDateNote: "Tanggal bebas dipilih (belum ada data sewa sebelumnya)",
+    moveInDateMinNote: "Harus pada atau setelah akhir periode sewa sebelumnya",
+    moveInDateOverlapError: "Tanggal masuk bertumpuk dengan data sebelumnya. Harus pada atau setelah",
     
     // History Table
     dateRecorded: "Tanggal Dicatat",
@@ -259,7 +261,9 @@ export const translations = {
     selectBank: "Select Bank",
     amountFixed: "Amount (Fixed)",
     paymentPeriod: "Payment Period",
-    moveInDateNote: "Current month or up to 2 months ahead",
+    moveInDateNote: "Any date is allowed (no previous rental data)",
+    moveInDateMinNote: "Must be on or after the previous rental period end",
+    moveInDateOverlapError: "Move-in date overlaps with previous data. Must be on or after",
     
     // History Table
     dateRecorded: "Date Recorded",

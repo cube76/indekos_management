@@ -7,6 +7,7 @@ const { calculateNextDueDate, addMonths } = require('../utils/date');
 const router = express.Router();
 
 const ALLOWED_STATUSES = new Set(['empty', 'filled']);
+const YMD_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 function parsePositiveInt(value) {
   const num = Number(value);
@@ -22,8 +23,29 @@ function parseValidDate(value) {
   if (!value || (typeof value !== 'string' && !(value instanceof Date))) {
     return null;
   }
+  if (typeof value === 'string' && YMD_REGEX.test(value)) {
+    const d = new Date(`${value}T00:00:00Z`);
+    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value) {
+      return null;
+    }
+    return d;
+  }
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function toLocalYmd(date) {
+  const tz = process.env.TZ || 'Asia/Jakarta';
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(date);
+  const year = parts.find((p) => p.type === 'year').value;
+  const month = parts.find((p) => p.type === 'month').value;
+  const day = parts.find((p) => p.type === 'day').value;
+  return `${year}-${month}-${day}`;
 }
 
 // Get all rooms (sorted by building name, then room number)
@@ -105,7 +127,8 @@ router.get('/:id', authenticateToken, asyncHandler(async (req, res) => {
   return res.json({
     ...room,
     nextDueDate,
-    isOverdue
+    isOverdue,
+    latest_payment_end: latestPaymentEnd
   });
 }));
 
@@ -166,19 +189,6 @@ router.post('/:id/tenant', authenticateToken, asyncHandler(async (req, res) => {
     return res.status(400).send('Invalid occupied_at date');
   }
 
-  // Enforce move-in date bounds (1st of current month through +2 months ahead)
-  const today = new Date();
-  const minDate = new Date(today.getFullYear(), today.getMonth(), 1, 0, 0, 0, 0);
-  const maxDate = new Date(today.getFullYear(), today.getMonth() + 2, today.getDate(), 23, 59, 59, 999);
-  const moveInDay = new Date(formattedDate.getFullYear(), formattedDate.getMonth(), formattedDate.getDate(), 0, 0, 0, 0);
-
-  if (moveInDay < minDate) {
-    return res.status(400).send('Cannot assign move-in date for a past month');
-  }
-  if (moveInDay > maxDate) {
-    return res.status(400).send('Move-in date cannot be more than 2 months in the future');
-  }
-
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -191,6 +201,24 @@ router.post('/:id/tenant', authenticateToken, asyncHandler(async (req, res) => {
     if (rooms[0].status === 'filled') {
       await conn.rollback();
       return res.status(400).send('Room is already filled');
+    }
+
+    // Prevent move-in date from overlapping with any previous rental/payment period for this room
+    const [latestPayments] = await conn.query(
+      'SELECT MAX(GREATEST(period_start, period_end)) AS latest_period_end FROM payments WHERE room_id = ?',
+      [roomId]
+    );
+    const latestPeriodEnd = latestPayments[0]?.latest_period_end || null;
+
+    if (latestPeriodEnd) {
+      const moveInYmd = toLocalYmd(formattedDate);
+      const latestEndYmd = toLocalYmd(new Date(latestPeriodEnd));
+      if (moveInYmd < latestEndYmd) {
+        await conn.rollback();
+        return res
+          .status(409)
+          .send(`Move-in date overlaps with previous data (must be on or after ${latestEndYmd})`);
+      }
     }
 
     await conn.query(
