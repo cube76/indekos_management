@@ -24,7 +24,8 @@ if (process.env.VAPID_EMAIL && process.env.VAPID_PUBLIC_KEY && process.env.VAPID
 }
 
 const checkOverdueAndNotify = async (isManual = false) => {
-  console.log(`Running payment reminder job (Manual: ${isManual})...`);
+  const manual = isManual === true;
+  console.log(`Running payment reminder job (Manual: ${manual})...`);
   try {
     // 1. Get all filled rooms (with building name)
     const [rooms] = await db.query(
@@ -79,7 +80,7 @@ const checkOverdueAndNotify = async (isManual = false) => {
         // Logic:
         // - Manual trigger: Notify for anything due within 7 days (diffDays <= 7 AND >= 0)
         // - Cron trigger: Notify ONLY exactly 7 days before (diffDays === 7)
-        const shouldNotifyDueSoon = isManual
+        const shouldNotifyDueSoon = manual
           ? (diffDays <= 7 && diffDays >= 0)
           : (diffDays === 7);
 
@@ -143,15 +144,15 @@ const checkOverdueAndNotify = async (isManual = false) => {
     }
 
     // 5. Send Notification (Telegram Bot — runs alongside Web Push when configured)
-    await sendPaymentReminders({ overdueRooms, dueSoonRooms, isManual });
+    await sendPaymentReminders({ overdueRooms, dueSoonRooms, isManual: manual });
   } catch (error) {
     console.error('Error in reminder job:', error);
   }
 };
 
 function startReminders() {
-  // Run every day at 09:00 AM
-  cron.schedule('0 9 * * *', checkOverdueAndNotify, {
+  // Run every day at 07:00 AM
+  cron.schedule('0 7 * * *', () => checkOverdueAndNotify(false), {
     scheduled: true,
     timezone: process.env.TZ
   });

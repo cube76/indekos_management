@@ -219,7 +219,7 @@ Because `FE/dist` is a folder of static files, Nginx serves it locally to Cloudf
    *(Use `mariadb` instead of `mysql` if running MariaDB.)*
 
 ### Telegram Bot Notifications Setup (Optional)
-Telegram payment reminders run automatically alongside Web Push every day at `09:00` (`TZ`) and whenever a superadmin clicks **Admin Panel → Test Notifications**:
+Telegram payment reminders run automatically alongside Web Push every day at `07:00` (`TZ`) and whenever a superadmin clicks **Admin Panel → Test Notifications**:
 
 1. Open Telegram, message **`@BotFather`**, send `/newbot`, and copy the bot token (`TELEGRAM_BOT_TOKEN`).
 2. Start a chat with your new bot (press **Start**), or add the bot to a Telegram group.
