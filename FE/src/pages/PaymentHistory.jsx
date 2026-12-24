@@ -272,6 +272,7 @@ function PaymentHistory() {
                 type="date" 
                 value={startDate} 
                 onChange={e => { setStartDate(e.target.value); setPage(1); }} 
+                onClick={e => { try { e.currentTarget.showPicker?.(); } catch {} }}
             />
           </div>
           <div className="form-group" style={{ marginBottom: 0, minWidth: '150px', flex: '1 1 200px' }}>
@@ -280,6 +281,7 @@ function PaymentHistory() {
                 type="date" 
                 value={endDate} 
                 onChange={e => { setEndDate(e.target.value); setPage(1); }} 
+                onClick={e => { try { e.currentTarget.showPicker?.(); } catch {} }}
             />
           </div>
           

@@ -95,6 +95,14 @@ function RoomDetail() {
     setPage(newPage);
   };
 
+  const openDatePicker = (e) => {
+    try {
+      e.currentTarget.showPicker?.();
+    } catch {
+      // Fallback gracefully on browsers without showPicker()
+    }
+  };
+
   // Format Date to YYYY-MM-DD in Asia/Jakarta timezone
   const toLocalYMD = (d) => {
     const date = new Date(d);
@@ -615,6 +623,7 @@ function RoomDetail() {
                         type="date" 
                         value={paymentDate} 
                         onChange={e => setPaymentDate(e.target.value)} 
+                        onClick={openDatePicker}
                         required 
                         style={{width:'100%', padding:'0.5rem'}}
                     />
@@ -695,6 +704,7 @@ function RoomDetail() {
                     type="date" 
                     value={occupiedAt} 
                     onChange={e => setOccupiedAt(e.target.value)} 
+                    onClick={openDatePicker}
                     min={minMoveInDate || undefined}
                     required 
                     style={{width:'100%', padding:'0.5rem'}}
@@ -757,6 +767,7 @@ function RoomDetail() {
                             type="date"
                             value={moveOutDate}
                             onChange={e => setMoveOutDate(e.target.value)}
+                            onClick={openDatePicker}
                             min={minMoveOutDate || undefined}
                             max={todayYmd}
                             required
