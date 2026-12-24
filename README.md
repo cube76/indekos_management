@@ -51,6 +51,11 @@ PAYMENT_BANK_DETAILS="Pembayaran dapat dilakukan secara Cash/Transfer ke\nRek ..
 VAPID_EMAIL=mailto:your-email@example.com
 VAPID_PUBLIC_KEY=<your-vapid-public-key>
 VAPID_PRIVATE_KEY=<your-vapid-private-key>
+
+# Telegram Bot notifications (optional — runs alongside Web Push)
+# Create bot via @BotFather; comma-separate one or more personal/group chat IDs
+TELEGRAM_BOT_TOKEN=<your-telegram-bot-token>
+TELEGRAM_CHAT_IDS=<chat-id-1>,<chat-id-2>
 ```
 
 - `NODE_ENV=production` enables `Secure` on the `HttpOnly` auth cookie and disables `/api-docs`.
@@ -212,6 +217,18 @@ Because `FE/dist` is a folder of static files, Nginx serves it locally to Cloudf
    systemctl is-enabled nginx indekos-be cloudflared mysql
    ```
    *(Use `mariadb` instead of `mysql` if running MariaDB.)*
+
+### Telegram Bot Notifications Setup (Optional)
+Telegram payment reminders run automatically alongside Web Push every day at `09:00` (`TZ`) and whenever a superadmin clicks **Admin Panel → Test Notifications**:
+
+1. Open Telegram, message **`@BotFather`**, send `/newbot`, and copy the bot token (`TELEGRAM_BOT_TOKEN`).
+2. Start a chat with your new bot (press **Start**), or add the bot to a Telegram group.
+3. Get the chat ID by opening `https://api.telegram.org/bot<YOUR_TOKEN>/getUpdates` in your browser (or running `curl`) after sending a message to the bot/group, and find `"chat":{"id":...}` (group IDs start with `-`).
+4. Add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_IDS` (comma-separated if multiple recipients) to `BE/.env` on the server, then restart the backend:
+   ```bash
+   sudo systemctl restart indekos-be
+   ```
+5. Click **Admin Panel → Test Notifications** to verify delivery.
 
 ---
 
