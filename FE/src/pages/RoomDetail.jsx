@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { AlertTriangle, Calendar, CalendarCheck } from 'lucide-react';
 import api, { API_BASE_URL } from '../services/api';
 import { formatDate, formatCurrency, formatInputPrice, parseInputPrice } from '../utils/format';
 import { generateReceipt, generateInvoice } from '../utils/receipt';
@@ -602,7 +603,7 @@ function RoomDetail() {
         confirmText={
             modal.type === 'PAYMENT_FORM' ? t('save') :
             modal.type === 'TENANT_FORM' ? t('assignTenantBtn') :
-            modal.type === 'MOVEOUT' ? t('confirmMoveOutTitle') : t('confirm')
+            modal.type === 'MOVEOUT' ? t('moveOutBtn') : t('confirm')
         }
         confirmColor={modal.type === 'MOVEOUT' ? 'danger' : 'primary'}
       >
@@ -621,8 +622,8 @@ function RoomDetail() {
 
                 <div className="form-group" style={{ marginBottom: '1rem' }}>
                     <label style={{display:'block', marginBottom:'0.2rem'}}>{t('paymentMethod')}</label>
-                    <div style={{ display: 'flex', gap: '1rem' }}>
-                        <label style={{ cursor: 'pointer' }}>
+                    <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center' }}>
+                        <label style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginBottom: 0 }}>
                             <input 
                                 type="radio" 
                                 name="paymentMethod" 
@@ -631,7 +632,7 @@ function RoomDetail() {
                                 onChange={() => setPaymentMethod('cash')} 
                             /> {t('cash')}
                         </label>
-                        <label style={{ cursor: 'pointer' }}>
+                        <label style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginBottom: 0 }}>
                             <input 
                                 type="radio" 
                                 name="paymentMethod" 
@@ -709,32 +710,49 @@ function RoomDetail() {
 
         {modal.type === 'MOVEOUT' && (
             <div>
-                <p style={{ marginBottom: '1rem' }}>{t('confirmMoveOutMsg')}</p>
-                <div className="form-group" style={{ marginBottom: '1rem' }}>
-                    <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 500 }}>{t('moveOutDate')}</label>
-                    <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-                        <label style={{ cursor: 'pointer' }}>
-                            <input
-                                type="radio"
-                                name="moveOutMode"
-                                value="today"
-                                checked={moveOutMode === 'today'}
-                                onChange={() => setMoveOutMode('today')}
-                            /> {t('today')} ({formatDate(new Date())})
-                        </label>
-                        <label style={{ cursor: 'pointer' }}>
-                            <input
-                                type="radio"
-                                name="moveOutMode"
-                                value="custom"
-                                checked={moveOutMode === 'custom'}
-                                onChange={() => setMoveOutMode('custom')}
-                            /> {t('chooseDate')}
-                        </label>
+                <div className="moveout-warning">
+                    <AlertTriangle size={20} className="moveout-warning-icon" />
+                    <div>
+                        {room.tenant_name && (
+                            <div className="moveout-tenant-summary">
+                                {t('room')} {room.room_number} &middot; {room.tenant_name}
+                            </div>
+                        )}
+                        <p className="moveout-warning-text">{t('confirmMoveOutMsg')}</p>
                     </div>
                 </div>
+
+                <label className="moveout-section-label">{t('moveOutDate')}</label>
+                <div className="moveout-options">
+                    <button
+                        type="button"
+                        className={`moveout-option-card ${moveOutMode === 'today' ? 'active' : ''}`}
+                        aria-pressed={moveOutMode === 'today'}
+                        onClick={() => setMoveOutMode('today')}
+                    >
+                        <CalendarCheck size={18} className="moveout-option-icon" />
+                        <span>
+                            <span className="moveout-option-title">{t('today')}</span>
+                            <span className="moveout-option-sub">{formatDate(new Date())}</span>
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        className={`moveout-option-card ${moveOutMode === 'custom' ? 'active' : ''}`}
+                        aria-pressed={moveOutMode === 'custom'}
+                        onClick={() => setMoveOutMode('custom')}
+                    >
+                        <Calendar size={18} className="moveout-option-icon" />
+                        <span>
+                            <span className="moveout-option-title">{t('chooseDate')}</span>
+                            <span className="moveout-option-sub">{t('earlierDate')}</span>
+                        </span>
+                    </button>
+                </div>
+
                 {moveOutMode === 'custom' && (
-                    <div className="form-group" style={{ marginBottom: '0.5rem' }}>
+                    <div className="moveout-date-panel">
                         <input
                             type="date"
                             value={moveOutDate}
@@ -742,11 +760,10 @@ function RoomDetail() {
                             min={minMoveOutDate || undefined}
                             max={todayYmd}
                             required
-                            style={{ width: '100%', padding: '0.5rem' }}
                         />
-                        <small style={{ color: 'var(--text-secondary)' }}>
+                        <small className="moveout-date-hint">
                             {minMoveOutDate
-                              ? `${formatDate(room.occupied_at)} - ${formatDate(new Date())}`
+                              ? `${t('allowedDateRange')}: ${formatDate(room.occupied_at)} – ${formatDate(new Date())}`
                               : t('moveOutDateRangeNote')}
                         </small>
                     </div>

@@ -1,6 +1,8 @@
 import React from 'react';
+import { useLanguage } from '../context/LanguageContext';
 
-const Modal = ({ isOpen, title, children, onClose, onConfirm, confirmText = 'Confirm', confirmColor = 'primary', isLoading = false }) => {
+const Modal = ({ isOpen, title, children, onClose, onConfirm, confirmText, confirmColor = 'primary', isLoading = false }) => {
+  const { t } = useLanguage();
   if (!isOpen) return null;
 
   return (
@@ -14,14 +16,14 @@ const Modal = ({ isOpen, title, children, onClose, onConfirm, confirmText = 'Con
           {children}
         </div>
         <div className="modal-footer">
-          <button onClick={onClose} className="btn btn-secondary" disabled={isLoading}>Cancel</button>
+          <button onClick={onClose} className="btn btn-secondary" disabled={isLoading}>{t('cancel')}</button>
           {onConfirm && (
             <button 
                 onClick={onConfirm} 
                 className={`btn btn-${confirmColor}`} 
                 disabled={isLoading}
             >
-              {isLoading ? 'Processing...' : confirmText}
+              {isLoading ? t('processing') : (confirmText || t('confirm'))}
             </button>
           )}
         </div>
