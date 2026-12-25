@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
-import { Home, CreditCard, ShieldCheck, LogOut, Globe, Bell, BellOff, Menu, X } from 'lucide-react';
+import { Home, CreditCard, DoorOpen, ShieldCheck, LogOut, Globe, Bell, BellOff, Menu, X } from 'lucide-react';
 import api from '../services/api';
 import { checkNotificationPermission } from '../utils/notifications';
 
@@ -129,6 +129,9 @@ function Navbar() {
           <div className="nav-links desktop-nav" style={{ display: 'flex', alignItems: 'center', gap: '2rem' }}>
             <NavItem to="/dashboard" icon={Home} label={t('dashboard')} badgeCount={overdueCount} />
             <NavItem to="/payments" icon={CreditCard} label={t('paymentHistory')} />
+            {role === 'user' && (
+              <NavItem to="/rooms" icon={DoorOpen} label={t('manageRooms')} />
+            )}
             {role === 'superadmin' && (
                <NavItem to="/admin" icon={ShieldCheck} label="Admin Panel" />
             )}
@@ -218,6 +221,9 @@ function Navbar() {
         <div className="sidebar-content" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <NavItem to="/dashboard" icon={Home} label={t('dashboard')} badgeCount={overdueCount} />
             <NavItem to="/payments" icon={CreditCard} label={t('paymentHistory')} />
+            {role === 'user' && (
+              <NavItem to="/rooms" icon={DoorOpen} label={t('manageRooms')} />
+            )}
             {role === 'superadmin' && (
                <NavItem to="/admin" icon={ShieldCheck} label="Admin Panel" />
             )}

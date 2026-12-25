@@ -14,9 +14,17 @@ function parsePositiveInt(value) {
   return Number.isInteger(num) && num > 0 ? num : null;
 }
 
+const MAX_PRICE_INT = 2147483647;
+
 function parseNonNegativeInt(value) {
+  if (typeof value !== 'number' && typeof value !== 'string') {
+    return null;
+  }
+  if (typeof value === 'string' && value.trim() === '') {
+    return null;
+  }
   const num = Number(value);
-  return Number.isInteger(num) && num >= 0 ? num : null;
+  return Number.isInteger(num) && num >= 0 && num <= MAX_PRICE_INT ? num : null;
 }
 
 function parseValidDate(value) {
@@ -443,6 +451,35 @@ router.put('/:id', authenticateToken, requireRole('superadmin'), asyncHandler(as
     }
     throw error;
   }
+}));
+
+// Update Room Price Only (User Admin & Super Admin)
+router.patch('/:id/price', authenticateToken, requireRole(['user', 'superadmin']), asyncHandler(async (req, res) => {
+  const roomId = parsePositiveInt(req.params.id);
+  if (!roomId) {
+    return res.status(400).send('Invalid room ID');
+  }
+
+  const body = req.body || {};
+  const allowedFields = new Set(['price']);
+  const disallowedFields = Object.keys(body).filter((key) => !allowedFields.has(key));
+  if (disallowedFields.length > 0) {
+    return res.status(403).send('Only room price can be updated');
+  }
+
+  const { price } = body;
+  const parsedPrice = parseNonNegativeInt(price);
+  if (parsedPrice === null) {
+    return res.status(400).send('Price must be a non-negative integer');
+  }
+
+  const [existing] = await db.query('SELECT id FROM rooms WHERE id = ?', [roomId]);
+  if (existing.length === 0) {
+    return res.status(404).send('Room not found');
+  }
+
+  await db.query('UPDATE rooms SET price = ? WHERE id = ?', [parsedPrice, roomId]);
+  return res.send('Room price updated successfully');
 }));
 
 // Delete Room (Super Admin)

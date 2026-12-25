@@ -46,8 +46,9 @@ async function authenticateToken(req, res, next) {
 }
 
 function requireRole(role) {
+  const allowedRoles = Array.isArray(role) ? role : [role];
   return (req, res, next) => {
-    if (req.user && req.user.role === role) {
+    if (req.user && allowedRoles.includes(req.user.role)) {
       return next();
     }
     return res.sendStatus(403);

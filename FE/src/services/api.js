@@ -66,6 +66,7 @@ const apiService = {
   get: (url, config) => api.get(url, config),
   post: (url, data, config) => api.post(url, data, config),
   put: (url, data, config) => api.put(url, data, config),
+  patch: (url, data, config) => api.patch(url, data, config),
   delete: (url, config) => api.delete(url, config),
 
   // Auth
@@ -74,6 +75,7 @@ const apiService = {
   // Rooms
   createRoom: (data) => api.post('/rooms', data),
   updateRoom: (id, data) => api.put(`/rooms/${id}`, data),
+  updateRoomPrice: (id, price) => api.patch(`/rooms/${id}/price`, { price }),
   deleteRoom: (id) => api.delete(`/rooms/${id}`),
   assignTenant: (id, data) => api.post(`/rooms/${id}/tenant`, data),
   moveOut: (id, data) => api.post(`/rooms/${id}/moveout`, data),

@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard';
 import RoomDetail from './pages/RoomDetail';
 import PaymentHistory from './pages/PaymentHistory';
 import AdminPanel from './pages/AdminPanel';
+import ManageRooms from './pages/ManageRooms';
 import PdfPreviewPage from './pages/PdfPreviewPage';
 import GlobalLoader from './components/GlobalLoader';
 import Navbar from './components/Navbar';
@@ -60,6 +61,11 @@ function App() {
             <Route path="/payments" element={
               <ProtectedRoute>
                 <PaymentHistory />
+              </ProtectedRoute>
+            } />
+            <Route path="/rooms" element={
+              <ProtectedRoute>
+                <ManageRooms />
               </ProtectedRoute>
             } />
             <Route path="/admin" element={

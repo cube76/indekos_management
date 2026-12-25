@@ -128,6 +128,32 @@
         }
       }
     },
+    "/rooms/{id}/price": {
+      "patch": {
+        "summary": "Update Room Price Only (User Admin & Super Admin)",
+        "parameters": [ { "in": "path", "name": "id", "required": true, "schema": { "type": "integer" } } ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["price"],
+                "properties": {
+                  "price": { "type": "integer", "minimum": 0 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Room price updated successfully" },
+          "400": { "description": "Invalid room ID or price" },
+          "403": { "description": "Only room price can be updated" },
+          "404": { "description": "Room not found" }
+        }
+      }
+    },
     "/rooms/{id}/tenant": {
       "post": {
         "summary": "Assign Tenant",
