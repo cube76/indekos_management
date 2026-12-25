@@ -4,12 +4,13 @@ Web application for managing boarding house (*indekos*) buildings, rooms, tenant
 
 - **Frontend (`FE/`):** React + Vite + React Router (`https://kos.equali.my.id`)
 - **Backend (`BE/`):** Node.js + Express + MySQL + Web Push (`https://kos-api.equali.my.id`)
-- **Landing Page (`LandingPage/`):** Static promotional site
+- **Landing Page (`LandingPage/`):** Static Bahasa Indonesia marketing site (`https://equali.my.id`)
 
 ---
 
 ## 1. Production Architecture
 
+- **Landing Page:** `https://equali.my.id` → Cloudflare Tunnel (`cloudflared`) → Nginx (`127.0.0.1:8082`) → `/var/www/indekos-landing`
 - **Frontend:** `https://kos.equali.my.id` → Cloudflare Tunnel (`cloudflared`) → Nginx (`127.0.0.1:8081`) → `/var/www/indekos-vite-app`
 - **Backend API:** `https://kos-api.equali.my.id` → Cloudflare Tunnel (`cloudflared`) → Node/Express (`localhost:<PORT>`) directly (no Nginx in between to avoid double-proxy IP/rate-limit issues and save RAM)
 - **Database:** MySQL / MariaDB (`mysql.service` or `mariadb.service`)
@@ -203,11 +204,81 @@ Because `FE/dist` is a folder of static files, Nginx serves it locally to Cloudf
    curl -I http://127.0.0.1:8081
    ```
 
+### Landing Page (`https://equali.my.id` — Nginx on `127.0.0.1:8082`)
+
+The static landing page uses pre-optimized WebP images in `LandingPage/assets/` (do not copy raw source photos from `LandingPage/image/`).
+
+1. Create the web root and copy only the web files (from the **project root**):
+   ```bash
+   sudo mkdir -p /var/www/indekos-landing
+   sudo rm -rf /var/www/indekos-landing/*
+   sudo cp -r LandingPage/index.html LandingPage/style.css LandingPage/script.js LandingPage/logo.jpg LandingPage/robots.txt LandingPage/sitemap.xml LandingPage/assets /var/www/indekos-landing/
+   sudo chown -R www-data:www-data /var/www/indekos-landing
+   ```
+2. Verify port `8082` is free:
+   ```bash
+   sudo ss -tlnp | grep 8082
+   ```
+3. Create `/etc/nginx/sites-available/indekos-landing`:
+   ```bash
+   sudo nano /etc/nginx/sites-available/indekos-landing
+   ```
+   Paste:
+   ```nginx
+   server {
+       listen 127.0.0.1:8082;
+       server_name www.equali.my.id;
+       return 301 https://equali.my.id$request_uri;
+   }
+
+   server {
+       listen 127.0.0.1:8082 default_server;
+       server_name equali.my.id;
+
+       root /var/www/indekos-landing;
+       index index.html;
+
+       gzip on;
+       gzip_types text/plain text/css application/javascript application/xml image/svg+xml;
+
+       # Security headers (allows Google Fonts used by the landing page)
+       add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+       add_header X-Frame-Options "DENY" always;
+       add_header X-Content-Type-Options "nosniff" always;
+       add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+       add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self';" always;
+
+       # Keep HTML and SEO files fresh on updates
+       location ~* ^/(index\.html|robots\.txt|sitemap\.xml)$ {
+           add_header Cache-Control "no-cache, must-revalidate" always;
+       }
+
+       # Cache optimized WebP/OG images for fast repeat visits
+       location /assets/ {
+           expires 30d;
+           add_header Cache-Control "public, max-age=2592000";
+       }
+
+       location / {
+           try_files $uri $uri/ =404;
+       }
+   }
+   ```
+4. Enable, test, and reload Nginx:
+   ```bash
+   sudo ln -sf /etc/nginx/sites-available/indekos-landing /etc/nginx/sites-enabled/indekos-landing
+   sudo nginx -t
+   sudo systemctl reload nginx
+   curl -I http://127.0.0.1:8082
+   ```
+
 ---
 
 ## 5. Cloudflare Tunnel & Boot Auto-Start Verification
 
 1. In **Cloudflare Zero Trust → Networks → Tunnels → Public Hostname**, configure:
+   - `equali.my.id` → `HTTP` → `localhost:8082`
+   - `www.equali.my.id` → `HTTP` → `localhost:8082` *(optional — redirects 301 to `https://equali.my.id`)*
    - `kos.equali.my.id` → `HTTP` → `localhost:8081`
    - `kos-api.equali.my.id` → `HTTP` → `localhost:<PORT from BE/.env>`
 2. Block direct external access to `<BE PORT>` in your firewall (`ufw`) so all API traffic goes through Cloudflare Tunnel.
@@ -252,6 +323,14 @@ sudo systemctl restart indekos-be
 sudo rm -rf /var/www/indekos-vite-app/*
 sudo cp -r FE/dist/* /var/www/indekos-vite-app/
 sudo chown -R www-data:www-data /var/www/indekos-vite-app
+```
+
+### When Landing Page Changed (on Production Server)
+```bash
+git pull
+sudo rm -rf /var/www/indekos-landing/*
+sudo cp -r LandingPage/index.html LandingPage/style.css LandingPage/script.js LandingPage/logo.jpg LandingPage/robots.txt LandingPage/sitemap.xml LandingPage/assets /var/www/indekos-landing/
+sudo chown -R www-data:www-data /var/www/indekos-landing
 ```
 
 ---

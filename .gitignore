@@ -15,3 +15,6 @@ Thumbs.db
 
 # Log files
 *.log
+
+# Raw unoptimized landing page source photos (WebP assets live in LandingPage/assets/)
+LandingPage/image/
