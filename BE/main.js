@@ -39,6 +39,12 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' }
 }));
 
+// Keep private API out of search engines and AI crawlers
+app.use((req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noai, noimageai');
+  next();
+});
+
 // Strict CORS allowlist
 const rawOrigins = process.env.CORS_ORIGIN || (isProd ? '' : 'http://localhost:5173,http://127.0.0.1:5173');
 const allowedOrigins = rawOrigins
@@ -109,6 +115,10 @@ app.use('/payments', csrfProtection, paymentRoutes);
 app.use('/invoices', csrfProtection, invoiceRoutes);
 app.use('/notifications', csrfProtection, notificationRoutes);
 app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
+
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').send('User-agent: *\nDisallow: /\n');
+});
 
 app.get('/', (req, res) => {
   res.send('Residence API is running');
