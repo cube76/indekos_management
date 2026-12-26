@@ -54,6 +54,6 @@ Whenever the user asks to **commit and push**, always include a ready-to-run **"
 - **If `LandingPage/` changed:** add
   ```bash
   sudo rm -rf /var/www/indekos-landing/*
-  sudo cp -r LandingPage/index.html LandingPage/style.css LandingPage/script.js LandingPage/logo.jpg LandingPage/robots.txt LandingPage/sitemap.xml LandingPage/assets /var/www/indekos-landing/
+  sudo cp -r LandingPage/index.html LandingPage/style.css LandingPage/script.js LandingPage/logo.jpg LandingPage/favicon* LandingPage/apple-touch-icon.png LandingPage/robots.txt LandingPage/sitemap.xml LandingPage/assets /var/www/indekos-landing/
   sudo chown -R www-data:www-data /var/www/indekos-landing
   ```

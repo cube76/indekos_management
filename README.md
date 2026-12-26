@@ -212,7 +212,7 @@ The static landing page uses pre-optimized WebP images in `LandingPage/assets/` 
    ```bash
    sudo mkdir -p /var/www/indekos-landing
    sudo rm -rf /var/www/indekos-landing/*
-   sudo cp -r LandingPage/index.html LandingPage/style.css LandingPage/script.js LandingPage/logo.jpg LandingPage/robots.txt LandingPage/sitemap.xml LandingPage/assets /var/www/indekos-landing/
+   sudo cp -r LandingPage/index.html LandingPage/style.css LandingPage/script.js LandingPage/logo.jpg LandingPage/favicon* LandingPage/apple-touch-icon.png LandingPage/robots.txt LandingPage/sitemap.xml LandingPage/assets /var/www/indekos-landing/
    sudo chown -R www-data:www-data /var/www/indekos-landing
    ```
 2. Verify port `8082` is free:
@@ -329,7 +329,7 @@ sudo chown -R www-data:www-data /var/www/indekos-vite-app
 ```bash
 git pull
 sudo rm -rf /var/www/indekos-landing/*
-sudo cp -r LandingPage/index.html LandingPage/style.css LandingPage/script.js LandingPage/logo.jpg LandingPage/robots.txt LandingPage/sitemap.xml LandingPage/assets /var/www/indekos-landing/
+sudo cp -r LandingPage/index.html LandingPage/style.css LandingPage/script.js LandingPage/logo.jpg LandingPage/favicon* LandingPage/apple-touch-icon.png LandingPage/robots.txt LandingPage/sitemap.xml LandingPage/assets /var/www/indekos-landing/
 sudo chown -R www-data:www-data /var/www/indekos-landing
 ```
 
